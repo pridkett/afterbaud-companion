@@ -13,10 +13,11 @@ var groups = []struct {
 }{
 	{"Get started", []string{"demo", "config", "scan", "init", "model"}},
 	{"Play and private questions", []string{"play", "run", "listen", "status", "pause", "resume", "stop"}},
-	{"Notes and checkouts", []string{"notebook", "journal", "report", "outbox"}},
+	{"Notes and feedback", []string{"notebook", "journal", "report", "outbox", "feedback"}},
 }
 
 var children = map[string][]string{
+	"feedback": {"fetch"},
 	"config":   {"init", "path"},
 	"model":    {"show", "check"},
 	"report":   {"preview", "show", "file"},
@@ -25,6 +26,16 @@ var children = map[string][]string{
 }
 
 var pages = map[string]page{
+	"feedback": {
+		"fetch [options]",
+		"Collect cross-player activity in a separate SysOp process. Keep raw reports private and untrusted. Never run with the player environment.",
+		[]string{"help feedback fetch"},
+	},
+	"feedback fetch": {
+		"-root DIR [-day YYYY-MM-DD]",
+		"Read board activity for missing and partial reports. Supply AFTERBAUD_SYSOP_URL and AFTERBAUD_SYSOP_TOKEN with only @board admin-read. The private snapshot replaces the previous batch. Failed days stay pending. No Markdown is written.",
+		[]string{"feedback fetch -root /srv/feedback", "feedback fetch -root /srv/feedback -day 2026-12-02"},
+	},
 	"play": {
 		"-game ID -character NAME [options]",
 		"For the-realms, use the full ruler ID to explore one safe hex. For tradewars-go, authorize one route with -trade, -ship and -to. Add -sell-at for a second port. For sre, specify -galaxy and the exact empire name. A positive -food-planet-credits cap allows one food planet during saved phase 11. In bre-native, play one economic year with an existing realm. Use -buy-region only for a new year or -resume to finish spending without purchasing. Use your exact character name to play one PIT! trainee bout, LORD forest search or Usurper solo dungeon encounter. Defeat can cost gold. The PIT! deposits pocket gold when possible and counts retreat as a loss. Usurper retreat can fail and cost HP. With -create, Usurper registers a female Troll Barbarian if needed. Register in LORD yourself. Choose -deterministic or supply a planning route and -call-micros. Use -file for report delivery.",

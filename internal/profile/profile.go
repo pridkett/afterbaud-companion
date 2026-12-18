@@ -45,7 +45,7 @@ func ValidateBoardRef(ref string) error {
 		return nil
 	}
 	_, name, _ := strings.Cut(ref, ":")
-	if !validRef.MatchString(ref) || strings.HasPrefix(name, "COMPANION_MODEL_KEY") {
+	if ref == "env:AFTERBAUD_SYSOP_TOKEN" || !validRef.MatchString(ref) || strings.HasPrefix(name, "COMPANION_MODEL_KEY") {
 		return errors.New("use a board credential reference like env:AFTERBAUD_MCP_TOKEN or keychain:board")
 	}
 	return nil
@@ -78,7 +78,7 @@ func EndpointSecret(ctx context.Context, ref, endpoint string) (string, error) {
 // Secret reads an existing entry. Only service and account names reach argv.
 // Neither command output nor underlying lookup errors belong in diagnostics.
 func Secret(ctx context.Context, ref string) (string, error) {
-	if !validRef.MatchString(ref) {
+	if ref == "env:AFTERBAUD_SYSOP_TOKEN" || !validRef.MatchString(ref) {
 		return "", errors.New("expected env:NAME or keychain:NAME")
 	}
 	kind, name, _ := strings.Cut(ref, ":")
