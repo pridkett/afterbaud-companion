@@ -170,7 +170,7 @@ func TestPublicationFailureStopsWriter(t *testing.T) {
 	j := openTest(t)
 	ctx := t.Context()
 	err := j.Dispatch(ctx, console, func(context.Context, Intent) (Outcome, error) {
-		if err := os.WriteFile(filepath.Join(j.dir.Name(), staging), []byte("partial"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(j.dir.Name(), ".actions.tmp"), []byte("partial"), 0600); err != nil {
 			t.Fatal(err)
 		}
 		return Applied, nil
