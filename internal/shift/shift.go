@@ -77,7 +77,7 @@ func (o Options) Validate() error {
 	}
 	pit := o.Game == "thepit" || o.Game == "thepit-go"
 	if o.Heal && !pit || o.Resume && !pit && o.Game != breID ||
-		o.Create && !pit && o.Game != "tradewars-go" && o.Game != "usurper" && o.Game != "usurper-go" {
+		o.Create && !pit && o.Game != "exultimate" && o.Game != "tradewars-go" && o.Game != "usurper" && o.Game != "usurper-go" {
 		return errors.New("selected adapter does not support these registration, healing or resume options")
 	}
 	if o.Create && o.Resume {
