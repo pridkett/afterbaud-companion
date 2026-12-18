@@ -11,6 +11,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion demo` | Offline, interactive 256-color ANSI preview with sample data. Add `-kitty` for the pixel-art banner. |
 | `companion init` | Guided or headless setup for a named player profile. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
+| `companion model show` or `companion model check` | Inspect a task route offline or send one synthetic request. |
 | `companion listen` | A foreground, tips-only listener for Exultimate. It waits for a submitted question, asks a configured model and delivers the answer privately. |
 
 Night shift, shared actions, model switching in the UI, presence leases, durable memory, report submission and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
@@ -51,6 +52,15 @@ Use `-url` to override the board endpoint at setup. Separate installation IDs wi
 Profiles live in `afterbaud-companion/board-NAME.json` under your OS user configuration directory. The private file stores the endpoint, opaque board and account IDs, enabled installations and credential reference. Rotate the key at its source. Every connection verifies both IDs and current grants. Player mode refuses SysOp and administrator keys. Choose a new name to change the selection or pair another account. Existing names cannot be overwritten.
 
 Both `scan` and `listen` accept `-profile NAME`. Without the flag they use the `default` profile created by plain `init`. If that profile does not exist, they use the environment directly, including for older boards without stable identity fields. These temporary connections cannot verify a previous identity.
+
+### Model selection
+
+Use [named model profiles](docs/MODELS.md) to route hints, planning and
+summaries independently. Run `companion model show -models models.json` to
+inspect the hints route offline or `companion model check -models models.json`
+to test it with one fictional question. Use the same `-models` file with
+`listen` or set `COMPANION_MODELS`. The environment-only setup below still
+works when no file is selected.
 
 ### Private questions
 

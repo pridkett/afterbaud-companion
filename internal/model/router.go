@@ -1,0 +1,165 @@
+// Package model sends task-specific projections to explicitly selected chat
+// endpoints. It has no board client, transcript, history or tool dispatcher.
+package model
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"afterbaud-companion/internal/profile"
+)
+
+type Task string
+
+const (
+	Hints     Task = "hints"
+	Planning  Task = "planning"
+	Summaries Task = "summaries"
+)
+
+type Profile struct {
+	Endpoint     string `json:"endpoint"`
+	Model        string `json:"model"`
+	KeyRef       string `json:"key_ref,omitempty"`
+	Timeout      string `json:"timeout"`
+	ContextBytes int    `json:"context_bytes"`
+	MaxTokens    int    `json:"max_tokens"`
+	CallBudget   int    `json:"call_budget"`
+}
+
+type Config struct {
+	Profiles map[string]Profile `json:"profiles"`
+	Tasks    map[Task]string    `json:"tasks"`
+}
+
+// A Router owns a run's budgets. Routes sharing a profile share one counter.
+type Router struct {
+	routes       map[Task]*route
+	usesBoardKey func(string) bool
+}
+
+type route struct {
+	Profile
+	name    string
+	timeout time.Duration
+	mu      sync.Mutex
+	left    int
+}
+
+var (
+	namePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+	keyPattern  = regexp.MustCompile(`^(env|keychain):COMPANION_MODEL_KEY(_[A-Za-z0-9_]+)?$`)
+	ErrBudget   = errors.New("model call budget exhausted")
+)
+
+func New(cfg Config) (*Router, error) {
+	profiles := make(map[string]*route)
+	for name, p := range cfg.Profiles {
+		if !namePattern.MatchString(name) || strings.TrimSpace(p.Model) == "" || strings.IndexFunc(p.Model, unicode.IsSpace) >= 0 || !printable(p.Model+p.Endpoint) {
+			return nil, errors.New("invalid profile name, model ID or endpoint")
+		}
+		if err := profile.ValidateEndpoint(p.Endpoint); err != nil {
+			return nil, err
+		}
+		if p.KeyRef != "" && !keyPattern.MatchString(p.KeyRef) {
+			return nil, errors.New("use env:COMPANION_MODEL_KEY or a named COMPANION_MODEL_KEY_* credential")
+		}
+		timeout, err := time.ParseDuration(p.Timeout)
+		if err != nil || timeout <= 0 || p.ContextBytes < 1 || p.MaxTokens < 1 || p.CallBudget < 1 {
+			return nil, errors.New("provide a positive timeout, context_bytes, max_tokens and call_budget")
+		}
+		profiles[name] = &route{Profile: p, name: name, timeout: timeout, left: p.CallBudget}
+	}
+	r := &Router{routes: make(map[Task]*route)}
+	if len(cfg.Tasks) == 0 {
+		return nil, errors.New("configure at least one model task")
+	}
+	for task, name := range cfg.Tasks {
+		if (task != Hints && task != Planning && task != Summaries) || profiles[name] == nil {
+			return nil, errors.New("unknown model task or profile")
+		}
+		r.routes[task] = profiles[name]
+	}
+	return r, nil
+}
+
+// Load never falls back to another provider on an invalid or incomplete file.
+func Load(path string) (*Router, error) {
+	return LoadForListen(path, 10)
+}
+
+// LoadForListen preserves the explicit -limit in environment-only mode.
+// A named profile's configured budget can never be increased by a flag.
+func LoadForListen(path string, legacyLimit int) (*Router, error) {
+	if path == "" {
+		path = os.Getenv("COMPANION_MODELS")
+	}
+	if path == "" {
+		p := Profile{Endpoint: os.Getenv("COMPANION_MODEL_URL"), Model: os.Getenv("COMPANION_MODEL"), Timeout: "30s", ContextBytes: 64 << 10, MaxTokens: 100, CallBudget: legacyLimit}
+		if os.Getenv("COMPANION_MODEL_KEY") != "" {
+			p.KeyRef = "env:COMPANION_MODEL_KEY"
+		}
+		return New(Config{Profiles: map[string]Profile{"legacy": p}, Tasks: map[Task]string{Hints: "legacy"}})
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, errors.New("cannot read model configuration")
+	}
+	var cfg Config
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&cfg) != nil || dec.Decode(new(any)) != io.EOF {
+		return nil, errors.New("invalid model configuration")
+	}
+	return New(cfg)
+}
+
+func (r *Router) Remaining(task Task) int {
+	p := r.routes[task]
+	if p == nil {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.left
+}
+
+func (p *route) reserve() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.left == 0 {
+		return ErrBudget
+	}
+	p.left--
+	return nil
+}
+
+func (r *Router) Describe(task Task) (string, error) {
+	p := r.routes[task]
+	if p == nil {
+		return "", errors.New("no profile configured for this model task")
+	}
+	var fields string
+	switch task {
+	case Hints:
+		fields = "submitted question, panel, visible object names, verbs and relative coordinates"
+	case Planning:
+		fields = "game, goal, numeric stats and available options"
+	case Summaries:
+		fields = "game, outcome, turn and action counts"
+	}
+	auth := "no credential"
+	if p.KeyRef != "" {
+		auth = "model bearer credential"
+	}
+	return fmt.Sprintf("%s via %s (%s) at %s, %s. %d calls left. Live input includes %s.", task, p.name, p.Model, p.Endpoint, auth, r.Remaining(task), fields), nil
+}
