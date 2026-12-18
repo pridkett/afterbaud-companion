@@ -11,7 +11,7 @@ func isolate(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	for _, name := range []string{"COMPANION_CONFIG", "XDG_CONFIG_HOME", "AFTERBAUD_MCP_URL", "AFTERBAUD_MCP_TOKEN", "COMPANION_MODEL_URL", "COMPANION_MODEL", "COMPANION_MODEL_KEY"} {
+	for _, name := range []string{"COMPANION_CONFIG", "XDG_CONFIG_HOME", "AFTERBAUD_MCP_URL", "AFTERBAUD_MCP_TOKEN", "COMPANION_MODEL_URL", "COMPANION_MODEL_API", "COMPANION_MODEL", "COMPANION_MODEL_KEY"} {
 		t.Setenv(name, "")
 	}
 	return home
@@ -197,11 +197,51 @@ key_file = "old.key"`), 0600); err != nil {
 	}
 	t.Setenv("AFTERBAUD_MCP_TOKEN", "temporary")
 	t.Setenv("COMPANION_MODEL_KEY", "temporary")
-	if saved, err := SaveModel("https://model.example/chat", "small", "new-key"); err != nil || saved != path {
+	if saved, err := SaveModel("https://model.example/chat", "chat", "small", "new-key"); err != nil || saved != path {
 		t.Fatal("save model", err)
 	}
 	s, err := readSettings(path)
 	if err != nil || s.Board.URL != "https://board.example/mcp" || s.Board.TokenFile != "board.key" || s.Board.Token != "" || s.Model.Key != "new-key" || s.Model.KeyFile != "" {
 		t.Fatal("lost board settings, copied environment overrides or retained old model key")
+	}
+}
+
+func TestModelEndpoints(t *testing.T) {
+	for _, tc := range []struct{ url, api, want, format string }{
+		{"https://proxy.example", "", "https://proxy.example/v1/chat/completions", "chat"},
+		{"https://proxy.example/", "responses", "https://proxy.example/v1/responses", "responses"},
+		{"https://proxy.example/v1/", "messages", "https://proxy.example/v1/messages", "messages"},
+		{"https://proxy.example/gateway/v1", "chat", "https://proxy.example/gateway/v1/chat/completions", "chat"},
+		{"https://proxy.example/v1/messages", "", "https://proxy.example/v1/messages", "messages"},
+		{"https://proxy.example/v1/responses", "", "https://proxy.example/v1/responses", "responses"},
+		{"https://proxy.example/v1/chat/completions", "", "https://proxy.example/v1/chat/completions", "chat"},
+		{"https://proxy.example/custom", "messages", "https://proxy.example/custom", "messages"},
+		{"https://api.anthropic.com", "", "https://api.anthropic.com/v1/messages", "messages"},
+	} {
+		if endpoint, api := ModelEndpoint(tc.url, tc.api); endpoint != tc.want || api != tc.format {
+			t.Errorf("%s with %q gave %q, %q", tc.url, tc.api, endpoint, api)
+		}
+	}
+}
+
+func TestModelBaseCredential(t *testing.T) {
+	isolate(t)
+	if _, err := SaveModel("https://proxy.example", "responses", "test", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load()
+	if err != nil || cfg.ModelURL != "https://proxy.example/v1/responses" || cfg.ModelAPI != "responses" {
+		t.Fatal("wrong TOML route", err)
+	}
+	if key, err := cfg.ModelKey.Resolve(cfg.ModelURL); err != nil || key != "secret" {
+		t.Fatal("base credential unavailable")
+	}
+	t.Setenv("COMPANION_MODEL_URL", "https://other.example")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cfg.ModelKey.Resolve(cfg.ModelURL); err == nil {
+		t.Fatal("credential followed a different server")
 	}
 }

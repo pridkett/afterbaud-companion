@@ -90,7 +90,10 @@ Create a player key in Afterbaud under **P → 5 → A**. Select only the games 
 2. Paste the player key at the hidden prompt. If you already configured a
    key, press Enter to use it.
 3. Choose games by number, such as `1,2`, or type `all`.
-4. Choose Ollama, LM Studio, OpenAI or another OpenAI-compatible server.
+4. Choose Ollama, LM Studio, OpenAI, Anthropic or a proxy. For a proxy,
+   enter just the server address (for example `https://proxy.example.org`)
+   and choose Chat Completions, Responses or Messages. Companion shows
+   the full POST URL before you save.
    Enter the model ID and paste a separate API key if needed. For example,
    choose **1** for Ollama, enter a name from `ollama list` and press Enter
    at the key prompt for a keyless server. Press Enter at the provider menu
@@ -130,7 +133,8 @@ url = "http://127.0.0.1:8080/mcp"
 token = "replace-with-your-player-key"
 
 [model]
-url = "http://127.0.0.1:8081/v1/chat/completions"
+url = "http://127.0.0.1:8081"
+api = "chat"  # or "responses" or "messages"
 name = "your-installed-model-id"
 # key = "replace-with-your-model-key"  # omit for keyless inference
 ```
@@ -241,12 +245,13 @@ Use another terminal under the same OS user to run these commands as needed.
 Start Exultimate in the graphical game with the **same regular player account**. Press **F2** for tips. With the current board contract the first matching Player grant to observe the seat binds to it. Use one listening client. Start the listener in another terminal.
 
 ```sh
-export COMPANION_MODEL_URL='http://127.0.0.1:8081/v1/chat/completions'
+export COMPANION_MODEL_URL='http://127.0.0.1:8081'
+export COMPANION_MODEL_API='chat'
 export COMPANION_MODEL='your-installed-model-id'
 ./bin/companion listen -limit 5
 ```
 
-The example assumes you run a compatible model service at that address. Set `COMPANION_MODEL_KEY` privately if the provider uses bearer auth. Supply the full inference URL. The listener sends a non-streaming JSON request with `model`, `messages` and `max_tokens` and reads `choices[0].message.content`. Pick any local or hosted model that accepts this format. A chat subscription alone supplies no model endpoint to this program.
+The example assumes you run a compatible model service at that address. Set `COMPANION_MODEL_KEY` privately if the provider uses bearer auth. With `chat`, the listener sends a non-streaming JSON request with `model`, `messages` and `max_tokens` and reads `choices[0].message.content`. Pick any local or hosted model that accepts this format. A chat subscription alone supplies no model endpoint to this program.
 
 In the game press **Enter**, type `/ask How do I pick up a key?` and press **Enter** again. A pending question can be answered as soon as you start the listener. Press **F2** to end sharing. **Ctrl+C** stops the listener. F3 is unnecessary. The listener has no gameplay commands, even if shared play is enabled.
 

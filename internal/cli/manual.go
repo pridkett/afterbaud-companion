@@ -100,7 +100,7 @@ var pages = map[string]page{
 	},
 	"init": {
 		"[-profile NAME] [-headless -games IDS] [options]",
-		"Press Enter for a local board or enter its HTTPS /mcp address. Paste a player key at the hidden prompt or press Enter to use a configured key. Pick games by number or type all. Choose Ollama, LM Studio, OpenAI or a compatible server for hints. Enter a model ID and paste a separate API key if needed. Keys are saved in private plaintext TOML. Press Enter at the LLM menu to skip or keep your settings. Run init again with the same profile to change the shared model.",
+		"Press Enter for a local board or enter its HTTPS /mcp address. Paste a player key at the hidden prompt or press Enter to use a configured key. Pick games by number or type all. Choose Ollama, LM Studio, OpenAI, Anthropic or a proxy. For a proxy enter its base URL and select Chat Completions, Responses or Messages. Enter a model ID and paste a separate API key if needed. Keys are saved in private plaintext TOML. Press Enter at the LLM menu to skip or keep your settings. Run init again with the same profile to change the shared model.",
 		[]string{"init --profile home", "init -profile home -headless -games exultimate,kitty-planets", "model show"},
 	},
 	"model": {
@@ -120,7 +120,7 @@ var pages = map[string]page{
 	},
 	"model check": {
 		"[options]",
-		"Send one potentially billable request with fictional data and the task instructions. The command prints the destination first and checks the response without connecting to the board.",
+		"Send one potentially billable request with fictional data and the task instructions. See the exact POST URL, model and API. On failure, check the HTTP status and provider message. Use model show for offline details.",
 		[]string{"model check", "model check -models models.json -task planning"},
 	},
 	"run": {

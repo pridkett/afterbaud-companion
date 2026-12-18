@@ -1,6 +1,6 @@
 # Choose a model per task
 
-Save a JSON file such as `models.json` with your own full endpoint URLs
+Save a JSON file such as `models.json` with your own server addresses
 and model IDs. The listener uses `hints`. The planning and summary adapters
 are available for checks and runtime callers. A check never acts on the board.
 
@@ -41,16 +41,24 @@ export COMPANION_MODELS="$PWD/models.json"
 ```
 
 Use `-models FILE` on any of those commands to override the file. With neither
-setting, the [TOML defaults](../README.md#save-your-settings) configure
-hints alone. `COMPANION_MODEL_URL`, `COMPANION_MODEL` and `COMPANION_MODEL_KEY`
-override `model.url`, `model.name` and `model.key` or `model.key_file`. The legacy timeout is 30 seconds,
+setting, the [TOML defaults](../README.md#configure-defaults-in-a-file) configure
+hints alone. `COMPANION_MODEL_URL`, `COMPANION_MODEL_API`, `COMPANION_MODEL`
+and `COMPANION_MODEL_KEY` override `model.url`, `model.api`, `model.name`
+and `model.key` or `model.key_file`. The default timeout is 30 seconds,
 the context allowance is 65536 bytes and the output cap is 100 tokens.
 
 ## Choose a wire format
 
-Set `api` in a named profile. Use an API model ID that your endpoint
-supports, with forced tool selection for native planning. Each request
-is independent and non-streaming. The client never guesses an API by URL.
+Choose a provider in `companion init` or set `api` under `[model]` in TOML
+or in a named JSON profile. Use the server root or a base ending in `/v1`.
+For example, `https://proxy.example.org` with `api = "responses"` sends
+a POST to `https://proxy.example.org/v1/responses`. Full URLs still work.
+If you omit `api`, Companion recognizes the three operation paths below.
+Otherwise the default is Chat Completions, except for the Anthropic host
+which defaults to Messages. Other custom paths are used as given.
+
+Use a model ID supported by the chosen API, with forced tool selection
+for native planning. Requests are independent and non-streaming.
 
 | `api` | Example full URL | Credential header |
 | --- | --- | --- |
@@ -111,7 +119,7 @@ and one in the recap. Numbers may be words or digits. A miss can be a
 valid response. These checks catch simple regressions and cannot judge
 overall quality. Results omit the raw answer.
 
-Live comparisons and `model check` display elapsed wall time and reported
+Live comparisons display elapsed wall time and reported
 input and output tokens. A question mark means the provider omitted that
 count. Optionally add `"usd_per_million": {"input": 1, "output": 3}` to
 a profile, substituting your own rates. Estimated USD uses each reported
@@ -123,7 +131,9 @@ adjustments and other fees. Check the provider for actual charges.
 
 `model show` works offline. `model check` makes one potentially billable
 request with fictional data for the chosen task, using its normal validator.
-The command prints the destination, model and live fields before inference.
+The check prints the POST URL, model and API. On HTTP failure it shows the
+status and a short provider message when available. Use `model show` to
+inspect the fields shared during play.
 Each request includes task instructions, model ID and token cap.
 
 | Task | Live data sent to the chosen endpoint |

@@ -29,17 +29,13 @@ executable in a private directory on PATH to use the commands below.
 
 ### Connect when ready
 
-1. Run `companion config init`. Edit the file printed by
-   `companion config path` using the [TOML example](../README.md#save-your-settings).
-   Use a dedicated Player key for your selected games. For hints, supply
-   a chat completions URL, installed model ID and optional separate key.
-   Use HTTPS outside loopback. Use named model profiles for Anthropic
-   Messages or OpenAI Responses. Review [provider data and limits](MODELS.md)
-   with `companion model show`. The optional `model check` sends a fictional
-   request that may incur charges.
-2. Run `companion scan`, then `companion init -profile home`. Select games
-   by installation ID. Check `companion scan -profile home` against the
-   [game matrix](GAMES.md). Confirm current grants before playing.
+1. Run `companion init --profile home`. Enter your board address, paste a
+   dedicated Player key and select games. For hints choose a provider or
+   enter your proxy address, pick an API and enter a model ID and optional
+   separate key. Use HTTPS outside loopback.
+2. Check `companion scan -profile home` against the [game matrix](GAMES.md).
+   Review [provider data and limits](MODELS.md) with `companion model show`.
+   The optional `model check` sends one fictional request that may incur charges.
 3. Run `companion run -profile home -name Guide`. Invite Guide from a
    supported game. Use a second terminal for `companion status -profile home`
    or `companion dashboard -profile home`. **Q** detaches the dashboard.

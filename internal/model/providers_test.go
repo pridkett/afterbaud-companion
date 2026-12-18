@@ -238,3 +238,18 @@ func TestNativeSwitchIsolation(t *testing.T) {
 		}
 	}
 }
+
+func TestProviderErrorPrivacy(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		http.Error(w, "echoed player input", http.StatusBadRequest)
+	}))
+	defer s.Close()
+	r := router(t, fixture(s.URL))
+	_, err := r.Hint(t.Context(), Scene{Question: "where?", Panel: "world"})
+	if err == nil || strings.Contains(err.Error(), "echoed player input") {
+		t.Fatal("live errors must not echo provider content")
+	}
+	if err := r.Check(t.Context(), Hints); err == nil || !strings.Contains(err.Error(), "echoed player input") {
+		t.Fatal("missing synthetic diagnostic", err)
+	}
+}

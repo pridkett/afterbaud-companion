@@ -15,8 +15,8 @@ const (
 // Defaults keeps secrets out of command arguments and saved profiles.
 // Read referenced credentials only when the corresponding client needs one.
 type Defaults struct {
-	BoardURL, ModelURL, ModelName string
-	BoardKey, ModelKey            Credential
+	BoardURL, ModelURL, ModelName, ModelAPI string
+	BoardKey, ModelKey                      Credential
 }
 
 type Credential struct {
@@ -34,17 +34,22 @@ func Load() (Defaults, error) {
 	}
 	dir := filepath.Dir(path)
 	boardURL := setting("AFTERBAUD_MCP_URL", s.Board.URL)
-	modelURL := setting("COMPANION_MODEL_URL", s.Model.URL)
+	api := setting("COMPANION_MODEL_API", s.Model.API)
+	modelURL, _ := ModelEndpoint(setting("COMPANION_MODEL_URL", s.Model.URL), api)
+	// An API override can select another operation on a saved base URL.
+	// A server override must never redirect that base's saved credential.
+	savedURL, _ := ModelEndpoint(s.Model.URL, api)
 	return Defaults{
 		BoardURL:  boardURL,
 		ModelURL:  modelURL,
+		ModelAPI:  api,
 		ModelName: setting("COMPANION_MODEL", s.Model.Name),
 		BoardKey: Credential{
 			ref: BoardRef, env: "AFTERBAUD_MCP_TOKEN", url: s.Board.URL, effectiveURL: boardURL,
 			value: s.Board.Token, file: s.Board.TokenFile, dir: dir,
 		},
 		ModelKey: Credential{
-			ref: ModelRef, env: "COMPANION_MODEL_KEY", url: s.Model.URL, effectiveURL: modelURL,
+			ref: ModelRef, env: "COMPANION_MODEL_KEY", url: savedURL, effectiveURL: modelURL,
 			value: s.Model.Key, file: s.Model.KeyFile, dir: dir,
 		},
 	}, nil

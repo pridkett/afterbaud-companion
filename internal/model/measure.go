@@ -32,6 +32,7 @@ func (r Router) Measure(ctx context.Context, task Task) (Measurement, error) {
 	if p == nil {
 		return m, errors.New("no profile configured for this model task")
 	}
+	r.synthetic = true
 	r.observe = func(u Usage) {
 		m.Usage = u
 		if price := p.Price; price != nil && u.Input != nil && u.Output != nil {

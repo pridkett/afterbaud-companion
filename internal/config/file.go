@@ -24,7 +24,8 @@ const template = `# Afterbaud Companion. Environment variables override these de
 # token_file = "board.token"
 
 [model]
-# url = "http://127.0.0.1:8081/v1/chat/completions"
+# url = "http://127.0.0.1:8081"
+# api = "chat"  # chat, responses or messages
 # name = "your-installed-model-id"
 # key = ""
 # key_file = "model.key"
@@ -120,6 +121,7 @@ type settings struct {
 		TokenFile string `toml:"token_file,omitempty"`
 	} `toml:"board"`
 	Model struct {
+		API     string `toml:"api,omitempty"`
 		URL     string `toml:"url,omitempty"`
 		Name    string `toml:"name,omitempty"`
 		Key     string `toml:"key,omitempty"`
@@ -146,14 +148,14 @@ func readSettings(path string) (settings, error) {
 		return s, fmt.Errorf("invalid settings in %s (expected strings)", path)
 	}
 	if len(md.Undecoded()) > 0 {
-		return s, fmt.Errorf("unknown setting in %s (use board.url, board.token, board.token_file, model.url, model.name, model.key or model.key_file)", path)
+		return s, fmt.Errorf("unknown setting in %s (use board.url, board.token, board.token_file, model.url, model.api, model.name, model.key or model.key_file)", path)
 	}
 	return s, nil
 }
 
 // SaveModel replaces the shared hints model without copying environment
 // overrides or carrying a credential over to a different provider.
-func SaveModel(endpoint, name, key string) (string, error) {
+func SaveModel(endpoint, api, name, key string) (string, error) {
 	path, err := Path()
 	if err != nil {
 		return "", err
@@ -162,7 +164,7 @@ func SaveModel(endpoint, name, key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s.Model.URL, s.Model.Name = endpoint, name
+	s.Model.URL, s.Model.API, s.Model.Name = endpoint, api, name
 	s.Model.Key, s.Model.KeyFile = key, ""
 	data, err := toml.Marshal(s)
 	if err != nil {
