@@ -124,19 +124,9 @@ var errDeclined = errors.New("board declined request. Check grants and in-game c
 var ErrOperator = errors.New("SysOp or admin key refused. Use a dedicated player credential")
 
 func (b *Board) discover(ctx context.Context, expected *profile.Profile, key string) error {
-	var p struct {
-		BoardID   string `json:"board_id"`
-		AccountID string `json:"account_id"`
-		Games     []Game `json:"games"`
-		Limits    struct {
-			Advisory bool `json:"user_and_key_limits_advisory"`
-		} `json:"limits"`
-	}
-	if err := b.call(ctx, "afterbaud_get_permissions", map[string]any{}, &p); err != nil {
+	p, err := b.permissions(ctx)
+	if err != nil {
 		return err
-	}
-	if p.Limits.Advisory {
-		return ErrOperator
 	}
 	// Reflected credentials must never reach the saved identity or catalog.
 	if strings.Contains(p.BoardID, key) || strings.Contains(p.AccountID, key) {
@@ -148,18 +138,6 @@ func (b *Board) discover(ctx context.Context, expected *profile.Profile, key str
 			return ErrIdentity
 		}
 		b.selected = slices.Clone(expected.Games)
-	}
-	grants := map[string]Game{}
-	for _, g := range p.Games {
-		for _, right := range g.Rights {
-			if right != "read" && right != "write" {
-				return ErrOperator
-			}
-		}
-		if _, found := grants[g.ID]; found {
-			return errors.New("ambiguous game grants")
-		}
-		grants[g.ID] = g
 	}
 	var list struct {
 		Games []Game `json:"games"`
@@ -178,7 +156,7 @@ func (b *Board) discover(ctx context.Context, expected *profile.Profile, key str
 		}
 		seen[g.ID] = true
 		prefixes[g.Prefix] = true
-		grant, ok := grants[g.ID]
+		grant, ok := p.grants[g.ID]
 		if ok && grant.Prefix != g.Prefix {
 			return errors.New("installation prefix changed during discovery")
 		}
