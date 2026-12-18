@@ -14,6 +14,7 @@ var ErrDeclined = errDeclined
 // Seats is a private projection for the authenticated account. Neither
 // aliases nor recent activity convey ownership of a session.
 type Seats struct {
+	Occupied bool `json:"-"`
 	Terminal bool `json:"terminal"`
 	Console  bool `json:"console"`
 }
@@ -23,8 +24,9 @@ func (b *Board) Presence(ctx context.Context, game string) (Seats, error) {
 		return Seats{}, errDeclined
 	}
 	var result struct {
-		Game string `json:"game"`
-		Self struct{ Terminal, Console *bool }
+		Game    string            `json:"game"`
+		Players []json.RawMessage `json:"players"`
+		Self    struct{ Terminal, Console *bool }
 	}
 	if err := b.call(ctx, "afterbaud_game_presence", map[string]string{"game": game}, &result); err != nil {
 		return Seats{}, err
@@ -32,7 +34,7 @@ func (b *Board) Presence(ctx context.Context, game string) (Seats, error) {
 	if result.Game != game || result.Self.Terminal == nil || result.Self.Console == nil {
 		return Seats{}, errors.New("board lacks private seat information")
 	}
-	return Seats{*result.Self.Terminal, *result.Self.Console}, nil
+	return Seats{Terminal: *result.Self.Terminal, Console: *result.Self.Console, Occupied: len(result.Players) > 0}, nil
 }
 
 func (b *Board) gameTool(game, suffix string) string {

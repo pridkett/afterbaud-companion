@@ -13,6 +13,7 @@ import (
 type options struct {
 	*flag.FlagSet
 	profile, models, task, game, character, galaxy, out, dial, reason string
+	plan, at, zone                                                    string
 	url, keyRef, games, name, id                                      string
 	value, limit, remaining                                           int
 	kitty, headless, force                                            bool
@@ -29,13 +30,25 @@ func optionsFor(topic string) *options {
 		o.StringVar(&o.profile, "profile", "default", "Choose a new profile `name`. Existing profiles are protected.")
 	case "scan", "listen":
 		o.StringVar(&o.profile, "profile", "", "Use profile `name`. Without it, try the default profile, then board settings.")
-	case "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
+	case "night", "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
 		o.StringVar(&o.profile, "profile", "default", "Saved player profile `name`.")
 	}
 	if cmd == "listen" || cmd == "run" || cmd == "model" {
 		o.StringVar(&o.models, "models", "", "Model profiles JSON `file`. Overrides COMPANION_MODELS and the single hints model.")
 	}
 	switch cmd {
+	case "night":
+		switch action {
+		case "preview", "once", "watch":
+			o.StringVar(&o.plan, "plan", "", "JSON `file` with one array of play arguments per game.")
+			o.StringVar(&o.models, "models", "", "Planning profiles JSON `file`. Overrides COMPANION_MODELS.")
+			if action == "watch" {
+				o.StringVar(&o.at, "at", "", "Daily local `HH:MM` in 24-hour time.")
+				o.StringVar(&o.zone, "zone", "", "IANA time `zone` such as America/New_York.")
+			}
+		case "skip":
+			o.StringVar(&o.game, "game", "", "Queued or busy game `ID`.")
+		}
 	case "demo":
 		o.BoolVar(&o.kitty, "kitty", false, "Use the pixel banner in a Kitty graphics terminal.")
 	case "config":

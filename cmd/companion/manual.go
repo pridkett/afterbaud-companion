@@ -12,11 +12,12 @@ var groups = []struct {
 	names []string
 }{
 	{"Get started", []string{"demo", "config", "scan", "init", "model"}},
-	{"Play and private questions", []string{"play", "run", "listen", "status", "pause", "resume", "stop"}},
+	{"Play and private questions", []string{"play", "night", "run", "listen", "status", "pause", "resume", "stop"}},
 	{"Notes and checkouts", []string{"notebook", "journal", "report", "outbox"}},
 }
 
 var children = map[string][]string{
+	"night":    {"preview", "once", "watch", "status", "pause", "resume", "skip"},
 	"config":   {"init", "path"},
 	"model":    {"show", "check"},
 	"report":   {"preview", "show", "file"},
@@ -25,6 +26,14 @@ var children = map[string][]string{
 }
 
 var pages = map[string]page{
+	"night":         {"ACTION [options]", "Run a local Night Shift. Use a JSON list of argument lists, one per game. Check companion help play for job flags. Keep -profile and -models outside the file.", []string{"night preview -plan night.json", "night status"}},
+	"night preview": {"-plan FILE [options]", "Review objectives, permissions and price limits offline. Each job needs -deterministic or planning limits. See docs/NIGHT.md for a sample.", []string{"night preview -plan night.json"}},
+	"night once":    {"-plan FILE [options]", "Play pending jobs now. The first plan locks this board day. Repeating it never replays a started visit.", []string{"night once -plan night.json"}},
+	"night watch":   {"-plan FILE -at HH:MM -zone ZONE [options]", "Keep this process running to play daily. Catch up only on the current local date. Ctrl+C ends the watcher.", []string{"night watch -plan night.json -at 03:15 -zone America/New_York"}},
+	"night status":  {"[options]", "Show the latest local run, pending jobs, checkout status, model usage and remaining turns when known.", []string{"night status"}},
+	"night pause":   {"[options]", "Pause before the next authorized action. Check status until the current seat has closed. This persists across restarts.", []string{"night pause"}},
+	"night resume":  {"[options]", "Clear a pause after reviewing the game, journal and reports. Use night once for remaining jobs or restart watch for future dates. Interrupted games stay stopped.", []string{"night resume", "night once -plan night.json"}},
+	"night skip":    {"-game ID [options]", "Skip a pending job for this board day. Pause first to prevent a race with entry.", []string{"night skip -game thepit"}},
 	"play": {
 		"-game ID -character NAME [options]",
 		"For exultimate, use a dedicated marked account and -create because entry can register a character. For the-realms, use the full ruler ID to explore one safe hex. For tradewars-go, authorize one route with -trade, -ship and -to. Add -sell-at for a second port. For sre, specify -galaxy and the exact empire name. A positive -food-planet-credits cap allows one food planet during saved phase 11. In bre-native, play one economic year with an existing realm. Use -buy-region only for a new year or -resume to finish spending without purchasing. Use your exact character name to play one PIT! trainee bout, LORD forest search or Usurper solo dungeon encounter. Defeat can cost gold. The PIT! deposits pocket gold when possible and counts retreat as a loss. Usurper retreat can fail and cost HP. With -create, Usurper registers a female Troll Barbarian if needed. Register in LORD yourself. Choose -deterministic or supply a planning route and -call-micros. Use -file for report delivery.",

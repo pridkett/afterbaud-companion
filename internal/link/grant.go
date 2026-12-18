@@ -12,6 +12,10 @@ type permissions struct {
 	AccountID string `json:"account_id"`
 	Games     []Game `json:"games"`
 	Limits    struct {
+		Board    int  `json:"max_concurrent_requests_board"`
+		User     int  `json:"max_concurrent_requests_per_user"`
+		Key      int  `json:"max_concurrent_requests_per_key"`
+		Maximum  int  `json:"max_concurrent_requests"`
 		Advisory bool `json:"user_and_key_limits_advisory"`
 	} `json:"limits"`
 }
@@ -23,6 +27,9 @@ func (b *Board) permissions(ctx context.Context) (permissions, error) {
 	}
 	if p.Limits.Advisory {
 		return permissions{}, ErrOperator
+	}
+	if b.scheduled && min(p.Limits.Maximum, p.Limits.Board, p.Limits.User, p.Limits.Key) < 1 {
+		return permissions{}, errors.New("Night Shift requires positive board, user and key request limits")
 	}
 	p.grants = map[string]Game{}
 	for _, g := range p.Games {

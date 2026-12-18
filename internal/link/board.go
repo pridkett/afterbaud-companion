@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"afterbaud-companion/internal/ledger"
 	"afterbaud-companion/internal/profile"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -25,6 +26,7 @@ type Game struct {
 }
 
 type Board struct {
+	scheduled          bool
 	session            *mcp.ClientSession
 	games              []Game
 	terminal           []terminalGame
@@ -61,6 +63,17 @@ func ConnectProfile(ctx context.Context, p profile.Profile) (*Board, error) {
 	return connectProfile(ctx, p, nil)
 }
 
+// ConnectNight requires explicit concurrency caps on every grant refresh.
+// Retry-After stops further requests, including any uncertain retries.
+func ConnectNight(ctx context.Context, p profile.Profile) (*Board, error) {
+	b, err := connectProfile(ctx, p, &retryGate{})
+	if err != nil {
+		return nil, err
+	}
+	b.scheduled = true
+	return b, nil
+}
+
 func connectProfile(ctx context.Context, p profile.Profile, retry *retryGate) (*Board, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
@@ -81,7 +94,11 @@ func connect(ctx context.Context, endpoint, key string, p *profile.Profile, retr
 		return nil, err
 	}
 	if retry != nil {
-		hc.Transport = limitedTransport{hc.Transport, retry}
+		transport := limitedTransport{RoundTripper: hc.Transport, gate: retry}
+		if p != nil && p.BoardID != "" {
+			transport.board = ledger.Digest([]byte(p.BoardID))
+		}
+		hc.Transport = transport
 	}
 	c := mcp.NewClient(&mcp.Implementation{Name: "afterbaud-companion", Version: "0.1.0-preview"}, nil)
 	s, err := c.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: endpoint, HTTPClient: hc, DisableStandaloneSSE: true}, nil)
