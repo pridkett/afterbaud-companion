@@ -1,0 +1,67 @@
+# Afterbaud Companion
+
+A player-run Go program for getting help inside a door game, delegating a shift of play and sending useful feedback to the board. **Project sketch and first working integration.**
+
+[Product design and rollout](docs/DESIGN.md) · [Proposed board and game protocol](docs/PROTOCOL.md) · [Checks and limitations](docs/CHECKS.md)
+
+![Live link design in an 80 by 24 terminal](docs/live.png)
+
+| Command | What works here |
+| --- | --- |
+| `companion demo` | Offline, interactive 256-color ANSI preview with sample data. Add `-kitty` for the pixel-art banner. |
+| `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
+| `companion listen` | A foreground, tips-only listener for Exultimate. It waits for a submitted question, asks a configured model and delivers the answer privately. |
+
+Night shift, shared actions, model switching in the UI, presence leases, durable memory, report submission and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
+
+## Try the interface
+
+Use an 80 × 24 or larger UTF-8 terminal and Go 1.26.5 or later. From the project root run
+
+```sh
+GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/companion ./cmd/companion
+./bin/companion demo -kitty
+```
+
+Omit `-kitty` for ANSI. Press **1**, **2**, **3** or **Tab** to switch screens, **Space** to advance a sample scenario, **M** to preview model labels, **X** to simulate disconnect and **Q** to quit.
+
+## Try a board
+
+Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to Exultimate for tips. Keep board administration and inbox access off. Load the key privately into `AFTERBAUD_MCP_TOKEN` using your secret manager or a hidden shell prompt. The listener needs the unified endpoint.
+
+```sh
+export AFTERBAUD_MCP_URL='http://127.0.0.1:8080/mcp'
+./bin/companion scan
+```
+
+Use HTTPS for a remote board. The scanner shows what the server currently advertises. An unavailable worker may be missing from discovery.
+
+### Private questions
+
+Start Exultimate in the graphical game with the **same regular player account**. Press **F2** for tips. With the current board contract the first matching Player grant to observe the seat binds to it. Use one listening client. Start the listener in another terminal.
+
+```sh
+export COMPANION_MODEL_URL='http://127.0.0.1:8081/v1/chat/completions'
+export COMPANION_MODEL='your-installed-model-id'
+./bin/companion listen -limit 5
+```
+
+The example assumes you run a compatible model service at that address. Set `COMPANION_MODEL_KEY` privately if the provider uses bearer auth. Supply the full inference URL. The preview sends a non-streaming JSON request with `model`, `messages` and `max_tokens` and reads `choices[0].message.content`. Pick any local or hosted model that accepts this format. A chat subscription alone supplies no model endpoint to this program.
+
+In the game press **Enter**, type `/ask How do I pick up a key?` and press **Enter** again. A pending question can be answered as soon as you start the listener. Press **F2** to end sharing. **Ctrl+C** stops the listener. F3 is unnecessary. The client has no gameplay commands, even if shared play is enabled.
+
+**Data boundary.** Connecting the model sends your question, the panel name and the first page's visible object names, verbs and relative coordinates to the URL you chose. Names may identify other players. Leave secrets out of questions. The program omits chat lines, screenshots, inventory IDs, raw responses and board credentials. It keeps no conversation history. The game and your provider may retain their own records. Only use endpoints you trust.
+
+The foreground loop waits up to eight seconds per board call. Idle waits make no model requests. The default cap is ten model calls per launch, including discarded answers. A lost grant, unavailable seat, failed request or uncertain receipt ends the run. Check the game before restarting. Restart after changing realms. A newer question replaces the old one. The existing game compares text and visible revisions, so identical questions are ambiguous. The proposed protocol adds IDs.
+
+## Development
+
+Install [AgentTerm](https://github.com/pridkett/agentterm) on your PATH and run `./scripts/check.sh` with Go 1.26.5 or later. It checks formatting, runs tests and vet, builds a standalone binary and drives the offline demo in both ANSI and Kitty profiles. The tests use local fixtures and require no board key or model service.
+
+To cross-compile for Linux, run
+
+```sh
+GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o bin/companion-linux ./cmd/companion
+```
+
+The Go module lives independently of the neighboring door games. All runtime interaction goes through the board and model interfaces. Test terminals with AgentTerm. Keep board tokens, generated notes and game captures out of source control.

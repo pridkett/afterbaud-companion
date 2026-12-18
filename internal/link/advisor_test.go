@@ -1,0 +1,141 @@
+package link
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Exercise discovery, structured results, event waits and a concurrent change
+// of mind with the same stateless HTTP transport as the board.
+func TestAdvice(t *testing.T) {
+	for _, scenario := range []string{"reply", "disconnect", "superseded", "read-only", "unsafe", "idle", "lost-receipt"} {
+		t.Run(scenario, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+			defer cancel()
+			var reads, posts, requests, waits atomic.Int32
+			server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, nil)
+			type obj = map[string]any
+			tool := func(name string, run func(obj) obj) {
+				mcp.AddTool(server, &mcp.Tool{Name: name}, func(_ context.Context, _ *mcp.CallToolRequest, in obj) (*mcp.CallToolResult, obj, error) {
+					v := run(in)
+					if v == nil {
+						return &mcp.CallToolResult{IsError: true}, nil, nil
+					}
+					return nil, v, nil
+				})
+			}
+			tool("afterbaud_get_permissions", func(obj) obj {
+				rights := []string{"read", "write"}
+				if scenario == "read-only" {
+					rights = rights[:1]
+				}
+				return obj{"games": []Game{{ID: "exultimate", Prefix: "exultimate_", Rights: rights}}}
+			})
+			tool("exultimate_look", func(obj) obj {
+				n := reads.Add(1)
+				switch n {
+				case 1:
+					return obj{"panel": "private", "revision": "1", "control": "human"}
+				case 3:
+					if scenario == "disconnect" {
+						return nil
+					}
+					if scenario == "superseded" {
+						return obj{"panel": "world", "revision": "3", "question": "something else", "control": "tips"}
+					}
+				}
+				return obj{"panel": "world", "revision": string(rune('0' + n)), "control": "tips", "question": "Where is the key?", "lines": []string{"SECRET_CHAT"}, "objects": []obj{{"id": "SECRET_HANDLE", "name": "key", "east": 2}}}
+			})
+			tool("exultimate_wait", func(in obj) obj {
+				n := waits.Add(1)
+				if in["since"] != "1" {
+					t.Error("lost wait cursor")
+				}
+				if scenario == "idle" && n == 1 {
+					return obj{"revision": "1", "unchanged": true}
+				}
+				return obj{"revision": "2", "base": "1", "question": "Where is the key?", "panel": "world", "control": "tips"}
+			})
+			tool("exultimate_advise", func(in obj) obj {
+				posts.Add(1)
+				if in["expected_revision"] != "3" || in["text"] != "Two tiles east." || in["action_id"] == nil {
+					t.Error("wrong advice or revision")
+				}
+				if scenario == "lost-receipt" {
+					return nil
+				}
+				return obj{"result": "advised", "action_id": in["action_id"]}
+			})
+			h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+			board := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Authorization") != "Bearer BOARD_KEY" {
+					t.Error("board credential")
+				}
+				h.ServeHTTP(w, r)
+			}))
+			defer board.Close()
+			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				b, _ := io.ReadAll(r.Body)
+				s := string(b)
+				if r.Header.Get("Authorization") != "Bearer MODEL_KEY" || strings.Contains(s, "SECRET") || strings.Contains(s, "BOARD_KEY") || !strings.Contains(s, "Where is the key?") || !strings.Contains(s, "east") || !strings.Contains(s, "model-42") {
+					t.Error("wrong model data")
+				}
+				answer := "Two tiles east."
+				if scenario == "unsafe" {
+					answer = "/reset"
+				}
+				json.NewEncoder(w).Encode(obj{"choices": []obj{{"message": obj{"content": answer}}}})
+			}))
+			defer provider.Close()
+			b, err := Connect(ctx, board.URL, "BOARD_KEY")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer b.Close()
+			if rows := b.Catalog(); len(rows) != 1 || !strings.Contains(rows[0], "advice tools") {
+				t.Fatal(rows)
+			}
+			err = b.Listen(ctx, Model{URL: provider.URL, Key: "MODEL_KEY", Name: "model-42"}, 1, func(string) {})
+			success := scenario == "reply" || scenario == "idle"
+			if (err == nil) != (success || scenario == "superseded") {
+				t.Fatalf("unexpected outcome %v", err)
+			}
+			if scenario == "read-only" {
+				if reads.Load()+requests.Load()+posts.Load() != 0 {
+					t.Fatal("ungranted access")
+				}
+				return
+			}
+			if requests.Load() != 1 {
+				t.Fatalf("%d model calls", requests.Load())
+			}
+			if scenario == "idle" && waits.Load() != 2 {
+				t.Fatal("idle wait")
+			}
+			want := int32(0)
+			if success || scenario == "lost-receipt" {
+				want = 1
+			}
+			if posts.Load() != want {
+				t.Fatalf("%d posts, wanted %d", posts.Load(), want)
+			}
+		})
+	}
+}
+func TestEndpoint(t *testing.T) {
+	for _, u := range []string{"http://board.example/mcp", "https://user:secret@example.com", "ftp://127.0.0.1", "https://example.com?token=x"} {
+		if _, err := client(u, ""); err == nil {
+			t.Errorf("accepted %q", u)
+		}
+	}
+}

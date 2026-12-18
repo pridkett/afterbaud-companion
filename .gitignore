@@ -1,0 +1,5 @@
+/bin/
+/state/
+.env
+*.local.toml
+*.log
