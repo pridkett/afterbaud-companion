@@ -27,8 +27,9 @@ var children = map[string][]string{
 var pages = map[string]page{
 	"play": {
 		"-game ID -character NAME [options]",
-		"In bre-native, play one economic year with an existing realm. Use -buy-region only for a new year or -resume to finish spending without purchasing. Use your exact character name to play one PIT! trainee bout, LORD forest search or Usurper solo dungeon encounter. Defeat can cost gold. The PIT! deposits pocket gold when possible and counts retreat as a loss. Usurper retreat can fail and cost HP. With -create, Usurper registers a female Troll Barbarian if needed. Register in LORD yourself. Choose -deterministic or supply a planning route and -call-micros. Use -file for report delivery.",
-		[]string{"play -profile home -game bre-native -character Example -deterministic -buy-region",
+		"For sre, specify -galaxy and the exact empire name. A positive -food-planet-credits cap allows one food planet during saved phase 11. In bre-native, play one economic year with an existing realm. Use -buy-region only for a new year or -resume to finish spending without purchasing. Use your exact character name to play one PIT! trainee bout, LORD forest search or Usurper solo dungeon encounter. Defeat can cost gold. The PIT! deposits pocket gold when possible and counts retreat as a loss. Usurper retreat can fail and cost HP. With -create, Usurper registers a female Troll Barbarian if needed. Register in LORD yourself. Choose -deterministic or supply a planning route and -call-micros. Use -file for report delivery.",
+		[]string{"play -game sre -galaxy Renegade -character Testonia -deterministic",
+			"play -profile home -game bre-native -character Example -deterministic -buy-region",
 			"play -profile home -game thepit -character Traveller -deterministic",
 			"play -profile home -game lord-native -character Traveller -deterministic",
 			"play -profile home -game usurper-go -character Traveller -deterministic"},

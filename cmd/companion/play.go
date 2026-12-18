@@ -25,6 +25,8 @@ func playOptions(o *shift.Options) *options {
 	flags.StringVar(&opts.models, "models", "", "Planning profiles JSON `file`. Overrides COMPANION_MODELS.")
 	flags.StringVar(&o.Game, "game", "", "enabled installation ID")
 	flags.StringVar(&o.Character, "character", "", "exact in-game name (board alias for a new PIT! fighter)")
+	flags.StringVar(&o.Galaxy, "galaxy", "", "exact SRE galaxy name")
+	flags.IntVar(&o.FoodPlanetCredits, "food-planet-credits", 0, "allow one SRE food planet in saved phase 11 up to this many credits")
 	flags.BoolVar(&o.Create, "create", false, "allow entry that registers a character")
 	flags.BoolVar(&o.Resume, "resume", false, "continue a saved PIT! trainee fight or finish BRE spending without buying")
 	flags.BoolVar(&o.BuyRegion, "buy-region", false, "allow one agricultural region in native BRE for up to 5000 gold, keeping 1000 in reserve")
