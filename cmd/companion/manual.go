@@ -27,8 +27,8 @@ var children = map[string][]string{
 var pages = map[string]page{
 	"play": {
 		"-game ID -character NAME [options]",
-		"Play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags.",
-		[]string{"play -profile home -game thepit -character Traveller -deterministic"},
+		"Play one economic year in bre-native with an existing realm. Use -buy-region only for a new year. Use -resume to finish saved spending without another purchase. Or play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags.",
+		[]string{"play -profile home -game thepit -character Traveller -deterministic", "play -profile home -game bre-native -character Example -deterministic -buy-region"},
 	},
 	"demo": {
 		"[-kitty]",

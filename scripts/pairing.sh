@@ -9,6 +9,7 @@ doors=${DOORGAMES_DIR:-$(dirname "$here")}
 board=$(CDPATH='' cd -- "$board" && pwd)
 export GOWORK=off CGO_ENABLED=0
 case "${1:-}" in
+    bre) tests='^TestBREYear' ;;
     shift) tests='^TestAutonomousShift' ;;
     outbox) tests='^TestOutbox' ;;
     '')
@@ -18,7 +19,7 @@ case "${1:-}" in
         EXULTIMATE_DATA=$(CDPATH='' cd -- "$data" && pwd)
         export EXULTIMATE_DATA
         ;;
-    *) echo 'usage: ./scripts/pairing.sh [outbox|shift]' >&2; exit 1 ;;
+    *) echo 'usage: ./scripts/pairing.sh [outbox|shift|bre]' >&2; exit 1 ;;
 esac
 unset COMPANION_CONFIG AFTERBAUD_MCP_TOKEN AFTERBAUD_MCP_URL COMPANION_MODEL COMPANION_MODEL_KEY COMPANION_MODEL_URL COMPANION_MODELS
 # Keep Unix worker socket paths short, including on macOS.
@@ -26,8 +27,22 @@ root=$(mktemp -d /tmp/ab-test.XXXXXXXX)
 trap 'rm -rf "$root"' EXIT
 export FIXTURE_BIN="$root" TMPDIR="$root"
 (cd "$here" && go build -o "$root/companion" ./cmd/companion)
-pit=${THEPIT_DIR:-$doors/thepit}
-(cd "$pit" && go build -o "$root/thepit" ./cmd/thepit)
+if [ "${1:-}" = bre ]; then
+    bre=${BRE_SOURCE_DIR:-$doors/bre}
+    bre=$(CDPATH='' cd -- "$bre" && pwd)
+    python3 - "$here" "$bre" "$root" <<'PYTHON'
+import json, pathlib, sys
+repo, bre, root = map(pathlib.Path, sys.argv[1:])
+files = {str(bre/"cmd/bre/seed_test.go"): str(repo/"testdata/bre/seed_test.go")}
+(root/"seed.json").write_text(json.dumps({"Replace": files}))
+PYTHON
+    (cd "$bre" && go build -o "$root/bre-native" ./cmd/bre &&
+        go test -overlay="$root/seed.json" -c -o "$root/seed" ./cmd/bre)
+    export BRE_FIXTURE_DATA="$bre/internal/data/testdata/played/GAME.DAT"
+else
+    pit=${THEPIT_DIR:-$doors/thepit}
+    (cd "$pit" && go build -o "$root/thepit" ./cmd/thepit)
+fi
 if [ -z "${1:-}" ]; then
     exultimate=${EXULTIMATE_DIR:-$doors/exultimate}
     (cd "$exultimate" && go build -o "$root/exultimate" ./cmd/exultimate)
