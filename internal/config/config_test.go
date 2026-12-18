@@ -183,3 +183,25 @@ func TestRotatedKeysStayAtTheirConfiguredURLs(t *testing.T) {
 		}
 	}
 }
+
+func TestSaveModel(t *testing.T) {
+	home := isolate(t)
+	path := filepath.Join(home, "private.toml")
+	t.Setenv("COMPANION_CONFIG", path)
+	if err := os.WriteFile(path, []byte(`[board]
+url = "https://board.example/mcp"
+token_file = "board.key"
+[model]
+key_file = "old.key"`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AFTERBAUD_MCP_TOKEN", "temporary")
+	t.Setenv("COMPANION_MODEL_KEY", "temporary")
+	if saved, err := SaveModel("https://model.example/chat", "small", "new-key"); err != nil || saved != path {
+		t.Fatal("save model", err)
+	}
+	s, err := readSettings(path)
+	if err != nil || s.Board.URL != "https://board.example/mcp" || s.Board.TokenFile != "board.key" || s.Board.Token != "" || s.Model.Key != "new-key" || s.Model.KeyFile != "" {
+		t.Fatal("lost board settings, copied environment overrides or retained old model key")
+	}
+}

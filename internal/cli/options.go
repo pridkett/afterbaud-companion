@@ -27,7 +27,7 @@ func optionsFor(topic string) *options {
 	cmd, action, _ := strings.Cut(topic, " ")
 	switch cmd {
 	case "init":
-		o.StringVar(&o.profile, "profile", "default", "Choose a new profile `name`. Existing profiles are protected.")
+		o.StringVar(&o.profile, "profile", "default", "Choose a profile `name`. For a paired profile, go directly to LLM setup.")
 	case "scan", "listen":
 		o.StringVar(&o.profile, "profile", "", "Use profile `name`. Without it, try the default profile, then board settings.")
 	case "dashboard", "night", "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
@@ -67,7 +67,7 @@ func optionsFor(topic string) *options {
 			o.BoolVar(&o.force, "force", false, "Replace existing settings, including saved keys, with a blank template.")
 		}
 	case "init":
-		o.BoolVar(&o.headless, "headless", false, "Skip prompts. Supply -games and configure a board and key first.")
+		o.BoolVar(&o.headless, "headless", false, "Pair the board only, without prompts. Supply -games and configure a board and key first.")
 		o.StringVar(&o.games, "games", "", "Installation `IDs` from scan, separated by commas.")
 		o.StringVar(&o.url, "url", "", "Board /mcp `URL`. Overrides AFTERBAUD_MCP_URL and board.url.")
 		o.StringVar(&o.keyRef, "key-ref", "", "Skip the paste prompt with a saved `reference` such as config:board, env:NAME or keychain:NAME.")

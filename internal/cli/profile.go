@@ -21,7 +21,7 @@ import (
 )
 
 func init() {
-	register("init", "Pair a board account and choose games for a profile", func(ctx context.Context, args []string) error {
+	register("init", "Set up a player profile and an optional LLM for hints", func(ctx context.Context, args []string) error {
 		return setup(ctx, args, os.Stdin, output(ctx).Writer)
 	})
 	register("scan", "List game IDs, permissions and available tools", scan)
@@ -96,7 +96,13 @@ func setup(ctx context.Context, args []string, in io.Reader, writer io.Writer) e
 	if err := parseFlags(flags.FlagSet, args); err != nil {
 		return err
 	}
-	if _, err := profile.Load(flags.profile); err == nil {
+	ui := setupUI{out, bufio.NewScanner(in), in}
+	if p, err := profile.Load(flags.profile); err == nil {
+		if !flags.headless && flags.url == "" && flags.games == "" && flags.keyRef == "" {
+			out.title("Set up " + flags.profile)
+			out.line("", "Already paired. Your board and games will stay as they are.", 2, false)
+			return ui.setupModel(ctx, p)
+		}
 		return fmt.Errorf("profile %s already exists. Try companion scan --profile %s or choose a new name", flags.profile, flags.profile)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -115,7 +121,6 @@ func setup(ctx context.Context, args []string, in io.Reader, writer io.Writer) e
 			flags.keyRef = cfg.BoardKey.Ref()
 		}
 	}
-	ui := setupUI{out, bufio.NewScanner(in), in}
 	if !flags.headless {
 		out.title("Set up " + flags.profile)
 		var err error
@@ -198,13 +203,17 @@ func setup(ctx context.Context, args []string, in io.Reader, writer io.Writer) e
 	}
 	if !flags.headless {
 		out.line("", "Check your games with", 2, false)
-		cmd := "companion"
-		if os.Args[0] == "./bin/companion" || os.Args[0] == "./afterbaud-companion" {
-			cmd = os.Args[0]
-		}
-		out.line("", cmd+" scan --profile "+flags.profile, 2, true)
+		out.line("", companionCommand()+" scan --profile "+flags.profile, 2, true)
+		return ui.setupModel(ctx, p)
 	}
 	return nil
+}
+
+func companionCommand() string {
+	if os.Args[0] == "./bin/companion" || os.Args[0] == "./afterbaud-companion" {
+		return os.Args[0]
+	}
+	return "companion"
 }
 
 type setupUI struct {
@@ -219,7 +228,7 @@ func (ui setupUI) ask(label string, hidden bool) (string, error) {
 		fd := int(f.Fd())
 		state, err := term.MakeRaw(fd)
 		if err != nil {
-			return "", errors.New("cannot open terminal. Use companion config init to set board.token privately")
+			return "", errors.New("cannot open terminal. Run init in an interactive terminal")
 		}
 		defer term.Restore(fd, state)
 		tty := term.NewTerminal(struct {
@@ -245,7 +254,7 @@ func (ui setupUI) ask(label string, hidden bool) (string, error) {
 }
 
 func (ui setupUI) boardURL(url string) (string, error) {
-	ui.heading("1 / 3   Board")
+	ui.heading("1 / 4   Board")
 	if url == "" {
 		url = "http://localhost:8080/mcp"
 	}
@@ -272,7 +281,7 @@ func (ui setupUI) boardURL(url string) (string, error) {
 }
 
 func (ui setupUI) playerKey(ctx context.Context, flags *options) (string, bool, error) {
-	ui.heading("2 / 3   Player key")
+	ui.heading("2 / 4   Player key")
 	ui.line("", "In Afterbaud, press P, then 5, then A. Give the new key Player access to your games and copy it.", 2, false)
 	ui.line("", "A pasted key goes only to the board. After setup it's saved in a private plaintext file for this profile.", 2, false)
 	var existing string
@@ -305,7 +314,7 @@ func (ui setupUI) playerKey(ctx context.Context, flags *options) (string, bool, 
 }
 
 func (ui setupUI) chooseGames(b *link.Board, key string) ([]string, error) {
-	ui.heading("3 / 3   Choose games")
+	ui.heading("3 / 4   Choose games")
 	var ids []string
 	for _, g := range b.Games() {
 		if !b.Enabled(g.ID) {

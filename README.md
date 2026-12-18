@@ -12,7 +12,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion dashboard` | [Attach to the player dashboard](docs/DASHBOARD.md) for helper controls, Night Shift and checkouts. |
 | `companion demo` | Offline, interactive 256-color ANSI preview with sample data. Add `-kitty` for the pixel-art banner. |
 | `companion config` | Show setting sources. Use `config init` to create a private TOML template and `config path` to locate it. |
-| `companion init` | Guided or headless setup for a named player profile. |
+| `companion init` | Pair a board, pick games and optionally set up an LLM for hints. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
 | `companion model show`, `model compare`, `model check` | Inspect a route or compare fictional examples offline. Use `check` for one synthetic request. |
 | `companion play` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md), [Trade Wars](docs/TRADEWARS.md), [The Realms](docs/REALMS.md), [Kitty Planets](docs/PLANETS.md) or [headless Exultimate](docs/HEADLESS.md) with a turn budget, private notes and optional checkout delivery. |
@@ -80,7 +80,7 @@ Omit `-kitty` for ANSI. Press **1**, **2**, **3** or **Tab** to switch screens, 
 
 Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to the selected game for tips. Keep board administration and inbox access off.
 
-### Pair in three steps
+### Set up a board and a hints model
 
 ```sh
 ./bin/companion init --profile home
@@ -90,15 +90,28 @@ Create a player key in Afterbaud under **P → 5 → A**. Select only the games 
 2. Paste the player key at the hidden prompt. If you already configured a
    key, press Enter to use it.
 3. Choose games by number, such as `1,2`, or type `all`.
+4. Choose Ollama, LM Studio, OpenAI or another OpenAI-compatible server.
+   Enter the model ID and paste a separate API key if needed. For example,
+   choose **1** for Ollama, enter a name from `ollama list` and press Enter
+   at the key prompt for a keyless server. Press Enter at the provider menu
+   to skip this step or keep the current settings.
+
+Run `./bin/companion init --profile home` again to return to the model menu. The hints
+model is shared across profiles. Choosing a provider replaces the model
+settings in `config.toml`, including any saved model key. Setup makes no
+inference requests. Use `./bin/companion model show` to inspect the settings or
+`./bin/companion model check`
+to send one fictional question that may incur a charge.
 
 Run `./bin/companion scan --profile home` to check access. A pasted key is
 saved after setup in `~/.config/afterbaud-companion/keys/home.toml` (or under
 `XDG_CONFIG_HOME`). The file is plaintext, mode `0600`, and tied to the board
-URL. Change its `token` to rotate the key. Setup leaves `config.toml` alone.
+URL. Change its `token` to rotate the key.
 
 ### Configure defaults in a file
 
-If you prefer a shared settings file or want to configure a model, run
+To edit settings by hand, use the following commands. Skip the first one if
+the file already exists.
 
 ```sh
 ./bin/companion config init
