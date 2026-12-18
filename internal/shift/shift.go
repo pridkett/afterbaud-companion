@@ -29,6 +29,7 @@ type Board interface {
 type Options struct {
 	Game, Character                           string
 	Create, Resume, Heal, File, Deterministic bool
+	BuyRegion                                 bool
 	Started                                   func(id string)
 	CallMicros, SpendMicros                   int64
 	Calls, Turns, RetreatHP                   int
@@ -49,6 +50,13 @@ func register(id string, a adapter) {
 func (o Options) Validate() error {
 	if games[o.Game] == nil || strings.TrimSpace(o.Character) == "" {
 		return errors.New("choose a supported -game and exact -character")
+	}
+	if o.Game == breID {
+		if o.Create || o.Heal || o.Resume && o.BuyRegion {
+			return errors.New("use an existing BRE realm and authorize purchases only for a fresh year")
+		}
+	} else if o.BuyRegion {
+		return errors.New("-buy-region requires native BRE")
 	}
 	if o.Create && o.Resume {
 		return errors.New("use -resume only for an existing fighter, without -create")
@@ -142,7 +150,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if o.Create {
 		allowed |= policy.Register
 	}
-	if o.Heal {
+	if o.Heal || o.BuyRegion {
 		allowed |= policy.Purchase
 	}
 	if !o.Deterministic {
