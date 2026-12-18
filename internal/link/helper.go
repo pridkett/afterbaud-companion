@@ -1,0 +1,300 @@
+package link
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	randv2 "math/rand/v2"
+	"slices"
+	"time"
+
+	"afterbaud-companion/internal/model"
+	"afterbaud-companion/internal/profile"
+)
+
+const (
+	registerTool = "afterbaud_companion_register"
+	syncTool     = "afterbaud_companion_sync"
+	replyTool    = "afterbaud_companion_reply"
+	leaveTool    = "afterbaud_companion_leave"
+)
+
+var errLegacy = errors.New("board lacks private companion tools. Use listen explicitly for legacy Exultimate tips")
+
+type Helper struct {
+	Profile profile.Profile
+	Name    string
+	Model   *model.Router
+	gate    retryGate
+}
+
+type leaseRef struct {
+	Version  int    `json:"version"`
+	Instance string `json:"instance_id"`
+	Lease    string `json:"lease"`
+}
+
+type update struct {
+	leaseRef
+	Games   []string   `json:"games"`
+	Cursor  string     `json:"cursor"`
+	Renew   int        `json:"renew_seconds"`
+	Expires int        `json:"expires_seconds"`
+	Events  []question `json:"events"`
+}
+
+type question struct {
+	Kind       string      `json:"kind"`
+	Game       string      `json:"game"`
+	Invite     string      `json:"invite"`
+	Generation uint64      `json:"generation"`
+	ID         string      `json:"question_id"`
+	Mode       string      `json:"mode"`
+	Text       string      `json:"text"`
+	Scene      model.Scene `json:"context"`
+	TTL        int         `json:"ttl_seconds"`
+	deadline   time.Time
+}
+
+// Serve retains only the run budget and HTTP rate limit across connections.
+// Every attempt rechecks the account and registers a fresh, uninvited helper.
+func (h *Helper) Serve(ctx context.Context, status func(string)) error {
+	backoff := time.Second
+	for ctx.Err() == nil {
+		if h.Model.Remaining(model.Hints) == 0 {
+			status("away (budget exhausted)")
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		if wait := h.gate.delay(); wait > 0 {
+			status("away (rate limited)")
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(wait):
+			}
+		}
+		status("connecting")
+		attempt, cancel := context.WithTimeout(ctx, 15*time.Second)
+		b, err := connectProfile(attempt, h.Profile, &h.gate)
+		cancel()
+		if err == nil {
+			err = b.serveLease(ctx, h, func(state string) {
+				backoff = time.Second
+				status(state)
+			})
+			b.Close()
+		}
+		if errors.Is(err, ErrIdentity) || errors.Is(err, ErrOperator) || errors.Is(err, errLegacy) {
+			return err
+		}
+		if ctx.Err() != nil || h.Model.Remaining(model.Hints) == 0 {
+			continue
+		}
+		status("away (reconnecting)")
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(backoff + randv2.N(backoff/4)):
+		}
+		backoff = min(24*time.Second, backoff*2)
+	}
+	return ctx.Err()
+}
+
+func (b *Board) callHelper(ctx context.Context, tool string, in, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return b.call(ctx, tool, in, out)
+}
+
+func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) error {
+	for _, name := range []string{registerTool, syncTool, replyTool, leaveTool} {
+		if !b.HasTool(name) {
+			return errLegacy
+		}
+	}
+	for _, id := range h.Profile.Games {
+		if !b.Enabled(id) {
+			return errors.New("installation no longer authorized")
+		}
+	}
+	var u update
+	if err := b.callHelper(ctx, registerTool, map[string]any{"version": 1, "name": h.Name, "games": h.Profile.Games}, &u); err != nil {
+		return err
+	}
+	ref := u.leaseRef
+	if ref.Version != 1 || ref.Instance == "" || ref.Lease == "" {
+		return errors.New("invalid companion lease")
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		// A lost connection or rate limit may prevent departure. The board
+		// expires this specific instance independently. Never close a console.
+		_ = b.call(cleanup, leaveTool, ref, &struct{}{})
+	}()
+	router := h.Model.WithBoardKey(b.UsesKey)
+	var pending []question
+	var active *job
+	defer func() {
+		if active != nil {
+			active.stop()
+		}
+	}()
+	state := "available"
+	for {
+		if u.leaseRef != ref || u.Cursor == "" || u.Renew < 1 || u.Expires <= u.Renew || len(u.Games) == 0 {
+			return errors.New("invalid lease update")
+		}
+		for _, q := range u.Events {
+			if q.Kind != "question" || q.Mode != "tips" || !b.Enabled(q.Game) || !slices.Contains(u.Games, q.Game) ||
+				q.Invite == "" || q.ID == "" || q.Generation == 0 || q.TTL <= 0 || q.TTL > 3600 {
+				continue
+			}
+			if active != nil && active.q.Invite == q.Invite {
+				if q.ID == active.q.ID && q.Generation == active.q.Generation {
+					continue
+				}
+				active.stop()
+				active = nil
+			}
+			pending = slices.DeleteFunc(pending, func(old question) bool { return old.Invite == q.Invite })
+			q.deadline = time.Now().Add(time.Duration(q.TTL) * time.Second)
+			pending = append(pending, q)
+		}
+
+		if active != nil {
+			select {
+			case <-active.done:
+				answer := active.answer
+				q := active.q
+				active.cancel()
+				active = nil
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				if time.Now().Before(q.deadline) {
+					if answer == "" {
+						answer = "Unable to generate a hint. Please ask again later."
+					}
+					// A withdrawn question can race delivery. Discard that
+					// answer and let sync validate the lease for other invites.
+					if err := b.deliver(ctx, ref, q, answer); err != nil && !errors.Is(err, errDeclined) {
+						return err
+					}
+				}
+			default:
+			}
+		}
+		// The terminal still needs the lease to collect the last reply.
+		// Stay away when spent, renewing at the board heartbeat interval.
+		spent := active == nil && router.Remaining(model.Hints) == 0
+		if spent {
+			pending = nil
+		}
+		for active == nil && len(pending) > 0 {
+			q := pending[0]
+			pending = pending[1:]
+			if time.Now().Before(q.deadline) {
+				active = startHint(ctx, router, q)
+			}
+		}
+		next := "available"
+		if active != nil {
+			next = "thinking"
+		} else if spent {
+			next = "away"
+		}
+		// Acknowledge new events and advertise a state change immediately.
+		// Otherwise short polls renew independently of the inference goroutine.
+		if next == state && len(u.Events) == 0 {
+			var ready <-chan struct{}
+			if active != nil {
+				ready = active.done
+			}
+			delay := time.Duration(u.Renew) * time.Second
+			if !spent {
+				delay = min(delay, 1500*time.Millisecond+randv2.N(500*time.Millisecond))
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-ready: // Sync once for replacements before delivery.
+			case <-time.After(delay):
+			}
+		}
+		state = next
+		request := struct {
+			leaseRef
+			Status string `json:"status"`
+			Cursor string `json:"cursor"`
+		}{ref, state, u.Cursor}
+		u = update{}
+		if err := b.callHelper(ctx, syncTool, request, &u); err != nil {
+			return err
+		}
+		if spent {
+			status("away (budget exhausted)")
+		} else {
+			status(state)
+		}
+	}
+}
+
+type job struct {
+	q      question
+	cancel context.CancelFunc
+	done   chan struct{}
+	answer string
+}
+
+func startHint(ctx context.Context, r *model.Router, q question) *job {
+	ctx, cancel := context.WithDeadline(ctx, q.deadline)
+	j := &job{q: q, cancel: cancel, done: make(chan struct{})}
+	go func() {
+		scene := q.Scene
+		scene.Question = q.Text
+		if scene.Panel == "" {
+			scene.Panel = q.Game
+		}
+		answer, err := r.Hint(ctx, scene)
+		if err == nil {
+			j.answer = answer
+		}
+		close(j.done)
+	}()
+	return j
+}
+
+func (j *job) stop() {
+	j.cancel()
+	<-j.done
+}
+
+func (b *Board) deliver(ctx context.Context, ref leaseRef, q question, text string) error {
+	id := rand.Text()
+	request := struct {
+		leaseRef
+		Invite     string `json:"invite"`
+		Generation uint64 `json:"generation"`
+		Question   string `json:"question_id"`
+		Reply      string `json:"reply_id"`
+		Text       string `json:"text"`
+	}{ref, q.Invite, q.Generation, q.ID, id, text}
+	var out struct {
+		Version  int    `json:"version"`
+		Reply    string `json:"reply_id"`
+		Question string `json:"question_id"`
+		Receipt  string `json:"receipt"`
+	}
+	ctx, cancel := context.WithDeadline(ctx, q.deadline)
+	defer cancel()
+	if err := b.callHelper(ctx, replyTool, request, &out); err != nil {
+		return err
+	}
+	if out.Version != 1 || out.Reply != id || out.Question != q.ID || out.Receipt == "" {
+		return errors.New("unconfirmed private reply")
+	}
+	return nil
+}
