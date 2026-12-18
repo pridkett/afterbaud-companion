@@ -8,7 +8,7 @@ The preview was exercised on macOS arm64 with Go 1.27.4 and AgentTerm. The stand
 - `go test -count=1 -v ./cmd/companion ./internal/profile` covers guided and headless setup, private files, rotated credentials, identity changes, admin rejection, legacy boards and two paginated catalogs with the same game ID. The fixtures fail if discovery invokes any game tool.
 - `go test -race -count=1 -run 'TestService|TestPrivateControl' ./cmd/companion ./internal/service` drives the service with a loopback MCP board and blocking chat endpoint. It drops a connection, refuses a duplicate owner, verifies heartbeats while thinking, pauses inference, resumes, observes HTTP 529 Retry-After, rejects a stale reply, accepts its replacement, exhausts the budget and stops and restarts the service. It also checks private socket permissions and recovery after an unclean exit.
 - `go vet ./...` checks the Go packages.
-- The stripped, cgo-disabled binary measured about 8.3 MiB on macOS arm64. The Linux amd64 cross-build measured about 8.7 MiB. The ELF file was verified as statically linked. Linux execution has not been tested.
+- See [local release verification](RELEASE.md) for current build targets, static linkage and execution coverage.
 - `./scripts/check.sh` runs the standalone checks with `GOWORK=off` and `CGO_ENABLED=0`. AgentTerm verifies the ANSI title or Kitty image at 80 × 24, then checks scenario changes, queue and report tabs, disconnect and quit.
 - [The local pairing gate](PAIRING.md) runs real game sessions and privacy checks against a disposable Afterbaud board. Run it twice for release verification.
 - [Shared play measurements](MEASURE.md) cover both Exultimate campaigns with AgentTerm, slow inference, hidden-world comparisons and dedicated headless visits.
@@ -47,7 +47,7 @@ After F2 and a private question, the scanner found the authorized tools, the wor
 
 ## Known boundaries
 
-The legacy `listen` command expects the built-in Exultimate installation on the unified endpoint. It stays active only while the player shares a session. It has no background reconnect, cost accounting beyond the per-run call cap, paired device identity, durable memory or model failover. The live game can change between observation and acceptance. Check the session before retrying a failed delivery.
+The legacy `listen` command defaults to Exultimate on the unified endpoint. Select Kitty Planets with `-game kitty-planets`. It stays active only while the player shares a session. It has no background reconnect, cost accounting beyond the per-run call cap, paired device identity, durable memory or model failover. The live game can change between observation and acceptance. Check the session before retrying a failed delivery.
 
 ## Autonomous shift gate
 

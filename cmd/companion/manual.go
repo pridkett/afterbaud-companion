@@ -11,7 +11,7 @@ var groups = []struct {
 	title string
 	names []string
 }{
-	{"Get started", []string{"demo", "dashboard", "config", "scan", "init", "model"}},
+	{"Get started", []string{"demo", "dashboard", "config", "scan", "init", "model", "version"}},
 	{"Play and private questions", []string{"play", "night", "run", "listen", "status", "pause", "resume", "stop"}},
 	{"Notes and feedback", []string{"notebook", "journal", "report", "outbox", "feedback"}},
 }
@@ -67,6 +67,11 @@ var pages = map[string]page{
 		"[-profile NAME] [-id ID] [-kitty] [-contrast]",
 		"Attach to a player profile in an 80 by 24 terminal. Read local Night Shift and report status even with the helper stopped. Controls affect companion run only.",
 		[]string{"dashboard", "dashboard -profile home -kitty"},
+	},
+	"version": {
+		"",
+		"Print the release label, Git commit, target system and Go version offline. Local unstamped builds show dev and unknown.",
+		[]string{"version", "--version"},
 	},
 	"demo": {
 		"[-kitty]",

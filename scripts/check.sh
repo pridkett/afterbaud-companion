@@ -14,7 +14,13 @@ go test -count=1 ./...
 go vet ./...
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/companion-check.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-go build -trimpath -ldflags="-s -w" -o "$tmp/companion" ./cmd/companion
+# Supply an unpacked release to exercise the exact executable being shipped.
+case $# in
+    0) go build -trimpath -ldflags="-s -w" -o "$tmp/companion" ./cmd/companion ;;
+    1) cp "$1" "$tmp/companion" ;;
+    *) echo "Usage: $0 [absolute-path-to-companion]" >&2; exit 1 ;;
+esac
+"$tmp/companion" version
 for profile in ansi kitty; do
     echo "AgentTerm smoke test ($profile)"
     set -- demo

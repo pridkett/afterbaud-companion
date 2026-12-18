@@ -119,7 +119,7 @@ func (d display) line(label, body string, indent int, shell bool) {
 // Pair short entries on a standard BBS screen. Longer commands keep a
 // full row, and narrow terminals retain the original wrapping summaries.
 var indexLabels = map[string]string{
-	"demo": "Offline dashboard", "dashboard": "Attach to player service", "config": "Local settings", "scan": "Check game access",
+	"version": "Build information", "demo": "Offline dashboard", "dashboard": "Attach to player service", "config": "Local settings", "scan": "Check game access",
 	"init": "Save a player profile", "model": "Check a model route",
 	"feedback": "Build SysOp feedback", "night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
 	"status": "Check helper state", "pause": "Suspend the helper", "resume": "Reconnect the helper", "stop": "End the helper",

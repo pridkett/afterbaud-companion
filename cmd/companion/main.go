@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
 	"syscall"
 
@@ -41,7 +42,18 @@ func register(name, summary string, run func(context.Context, []string) error) {
 	commands[name] = command{summary, run}
 }
 
+// The local release builder stamps both strings from the requested label and HEAD.
+var version = "dev"
+var revision = "unknown"
+
 func init() {
+	register("version", "Show the build version, commit, target and Go toolchain", func(ctx context.Context, args []string) error {
+		if err := parseFlags(optionsFor("version").FlagSet, args); err != nil {
+			return err
+		}
+		_, err := fmt.Fprintf(output(ctx), "companion %s %s %s/%s %s\n", version, revision, runtime.GOOS, runtime.GOARCH, runtime.Version())
+		return err
+	})
 	register("demo", "Explore the offline dashboard and its keyboard controls", func(_ context.Context, args []string) error {
 		flags := optionsFor("demo")
 		if err := parseFlags(flags.FlagSet, args); err != nil {
@@ -103,6 +115,9 @@ func dispatch(ctx context.Context, args []string, out display) error {
 		args = []string{"demo"}
 	}
 	cmd, rest := args[0], args[1:]
+	if cmd == "--version" {
+		cmd = "version"
+	}
 	if cmd == "help" || helpFlag(cmd) {
 		return out.help(strings.Join(rest, " "))
 	}

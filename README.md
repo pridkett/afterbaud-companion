@@ -1,19 +1,20 @@
 # Afterbaud Companion
 
-A player-run Go program for getting help inside a door game, delegating a shift of play and sending useful feedback to the board. **Project sketch and first working integration.**
+A player-run Go program for getting help inside a door game, delegating a shift of play and sending useful feedback to the board.
 
-[Product design and rollout](docs/DESIGN.md) · [Board and game protocol](docs/PROTOCOL.md) · [Checks and limitations](docs/CHECKS.md)
+[Install or build locally](docs/RELEASE.md) · [Games and controls](docs/GAMES.md) · [Product design and rollout](docs/DESIGN.md) · [Board and game protocol](docs/PROTOCOL.md) · [Checks and limitations](docs/CHECKS.md)
 
 ![Live link design in an 80 by 24 terminal](docs/live.png)
 
 | Command | What works here |
 | --- | --- |
+| `companion version` | Show the release label, commit, target and Go version offline. |
 | `companion dashboard` | [Attach to the player dashboard](docs/DASHBOARD.md) for helper controls, Night Shift and checkouts. |
 | `companion demo` | Offline, interactive 256-color ANSI preview with sample data. Add `-kitty` for the pixel-art banner. |
 | `companion config` | Show setting sources. Use `config init` to create a private TOML template and `config path` to locate it. |
 | `companion init` | Guided or headless setup for a named player profile. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
-| `companion model show` or `companion model check` | Inspect a task route offline or send one synthetic request. |
+| `companion model show`, `model compare`, `model check` | Inspect a route or compare fictional examples offline. Use `check` for one synthetic request. |
 | `companion play` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md), [Trade Wars](docs/TRADEWARS.md), [The Realms](docs/REALMS.md), [Kitty Planets](docs/PLANETS.md) or [headless Exultimate](docs/HEADLESS.md) with a turn budget, private notes and optional checkout delivery. |
 | `companion night` | [Preview and schedule game visits](docs/NIGHT.md), run once, pause, skip or review the latest board day. |
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
@@ -70,7 +71,7 @@ Create a player key in Afterbaud under **P → 5 → A**. Select only the games 
 
 ### Save your settings
 
-The same commands work as in mediagen. Run these once, then edit the template
+Run these once, then edit the template
 to point at your board's unified endpoint.
 
 ```sh
@@ -168,10 +169,11 @@ Start this long-running process in its own terminal or under a supervisor.
 ```
 
 Select **Laptop** in a participating game and explicitly invite it for tips.
-Only submitted questions reach the configured model, along with the visible
-panel (or game ID when absent), object names, verbs and relative coordinates.
-The helper cannot move, open a console or close a player's seat. Waiting
-makes no model calls. The name is visible to your account on the board.
+A submitted question goes to the configured model with visible context
+such as the panel, object names, verbs and relative coordinates.
+Exultimate also supports a separately approved [F3 action](docs/DELEGATION.md).
+The helper cannot open a console or close a player's seat. Waiting makes no
+model calls. The name is visible to your account on the board.
 
 Use another terminal under the same OS user to run these commands as needed.
 
@@ -205,7 +207,7 @@ export COMPANION_MODEL='your-installed-model-id'
 ./bin/companion listen -limit 5
 ```
 
-The example assumes you run a compatible model service at that address. Set `COMPANION_MODEL_KEY` privately if the provider uses bearer auth. Supply the full inference URL. The preview sends a non-streaming JSON request with `model`, `messages` and `max_tokens` and reads `choices[0].message.content`. Pick any local or hosted model that accepts this format. A chat subscription alone supplies no model endpoint to this program.
+The example assumes you run a compatible model service at that address. Set `COMPANION_MODEL_KEY` privately if the provider uses bearer auth. Supply the full inference URL. The listener sends a non-streaming JSON request with `model`, `messages` and `max_tokens` and reads `choices[0].message.content`. Pick any local or hosted model that accepts this format. A chat subscription alone supplies no model endpoint to this program.
 
 In the game press **Enter**, type `/ask How do I pick up a key?` and press **Enter** again. A pending question can be answered as soon as you start the listener. Press **F2** to end sharing. **Ctrl+C** stops the listener. F3 is unnecessary. The listener has no gameplay commands, even if shared play is enabled.
 
@@ -234,10 +236,7 @@ This listener never orders or submits. The default game remains Exultimate.
 
 Install [AgentTerm](https://github.com/pridkett/agentterm) on your PATH and run `./scripts/check.sh` with Go 1.26.5 or later. It checks formatting, runs tests and vet, builds a standalone binary and drives the demo and live dashboard in both ANSI and Kitty profiles. The tests use local fixtures and require no board key or model service.
 
-To cross-compile for Linux, run
-
-```sh
-GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o bin/companion-linux ./cmd/companion
-```
+Follow the [local release checklist](docs/RELEASE.md) for reproducible
+macOS and Linux arm64 and amd64 archives, checksums, verification and upgrades.
 
 The Go module lives independently of the neighboring door games. All runtime interaction goes through the board and model interfaces. Test terminals with AgentTerm. Keep board tokens, generated notes and game captures out of source control.
