@@ -109,8 +109,7 @@ func TestLORD(t *testing.T) {
 			b := &lordBoard{fixture: base, screens: tc.frames}
 			b.seat = tc.name == "busy"
 			b.interrupt = tc.name == "terminal arrives"
-			b.create = tc.name == "registration"
-			o.Create = b.create
+			// An unexpected registration prompt must be refused even on an existing-only open.
 			if tc.name == "turn cap" {
 				o.Turns = 1
 			}

@@ -19,7 +19,7 @@ import (
 // Exercise discovery, structured results, event waits and a concurrent change
 // of mind with the same stateless HTTP transport as the board.
 func TestAdvice(t *testing.T) {
-	for _, scenario := range []string{"reply", "planets", "repeated", "disconnect", "superseded", "read-only", "unsafe", "idle", "lost-receipt"} {
+	for _, scenario := range []string{"reply", "renamed", "planets", "repeated", "disconnect", "superseded", "read-only", "unsafe", "idle", "lost-receipt"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
 			defer cancel()
@@ -27,11 +27,35 @@ func TestAdvice(t *testing.T) {
 			if scenario == "planets" || scenario == "repeated" {
 				game, prefix = "kitty-planets", "planets_"
 			}
+			if scenario == "renamed" {
+				game = "custom-space"
+			}
 			var reads, posts, requests, waits atomic.Int32
 			server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 			type obj = map[string]any
 			tool := func(name string, run func(obj) obj) {
-				mcp.AddTool(server, &mcp.Tool{Name: name}, func(_ context.Context, _ *mcp.CallToolRequest, in obj) (*mcp.CallToolResult, obj, error) {
+				spec := &mcp.Tool{Name: name}
+				props := obj{}
+				input := obj{"type": "object"}
+				switch name {
+				case prefix + "look":
+					if game != "kitty-planets" {
+						props = obj{"page": obj{"type": "integer"}, "since": obj{"type": "string"}, "grid": obj{"type": "boolean"}}
+					}
+				case prefix + "wait":
+					input["required"] = []string{"since"}
+					props = obj{"events": obj{"type": "array", "items": obj{"type": "string"}}, "since": obj{"type": "string"}, "timeout_ms": obj{"type": "integer"}}
+					if game != "kitty-planets" {
+						props["grid"] = obj{"type": "boolean"}
+						input["required"] = []string{"since", "timeout_ms"}
+					}
+				case prefix + "advise":
+					input["required"] = []string{"action_id", "expected_revision", "text"}
+					props = obj{"action_id": obj{"type": "string"}, "expected_revision": obj{"type": "string"}, "text": obj{"type": "string"}}
+				}
+				input["properties"] = props
+				spec.InputSchema = input
+				mcp.AddTool(server, spec, func(_ context.Context, _ *mcp.CallToolRequest, in obj) (*mcp.CallToolResult, obj, error) {
 					v := run(in)
 					if v == nil {
 						return &mcp.CallToolResult{IsError: true}, nil, nil
@@ -134,7 +158,7 @@ func TestAdvice(t *testing.T) {
 				t.Fatal(err)
 			}
 			err = b.Listen(ctx, game, router, 1, func(string) {})
-			success := scenario == "planets" || scenario == "reply" || scenario == "idle"
+			success := scenario == "renamed" || scenario == "planets" || scenario == "reply" || scenario == "idle"
 			if (err == nil) != (success || scenario == "superseded" || scenario == "repeated") {
 				t.Fatalf("unexpected outcome %v", err)
 			}

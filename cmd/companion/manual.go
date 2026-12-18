@@ -58,7 +58,7 @@ var pages = map[string]page{
 	},
 	"scan": {
 		"[-profile NAME]",
-		"Connect to the board and list installation IDs, tool prefixes, grants and capabilities. Discovery opens no console and spends no turns. A missing grant and a worker with no advertised tools are different problems. Check the player key first.",
+		"List grants and support for advice, solo play, sharing and reporting. Use the installation ID with -game, even when the adapter has another name. Terminal-only entries are informational. Discovery opens no console and spends no turns.",
 		[]string{"scan", "scan -profile home"},
 	},
 	"init": {
@@ -83,7 +83,7 @@ var pages = map[string]page{
 	},
 	"run": {
 		"[-profile NAME] [-name NAME] [-models FILE]",
-		"Keep this process running on macOS or Linux. A saved profile and version 1 board tools are required. Select the helper in a game and invite it for tips. Waiting costs no calls. Use another terminal for status, pause, resume or stop. Ctrl+C ends the helper.",
+		"Keep this process running on macOS or Linux. A saved profile and version 1 board tools are required. Invite the helper in a game or choose A in the board door menu where available to ask without sending a game scene. Waiting costs no calls. Use another terminal for status, pause, resume or stop. Ctrl+C ends the helper.",
 		[]string{"run -profile home -name Laptop", "status -profile home", "stop -profile home"},
 	},
 	"listen": {

@@ -19,10 +19,5 @@ func (b *Board) StructuredCall(ctx context.Context, game, tool string, args json
 		len(args) == 0 || args[0] != '{' || !json.Valid(args) {
 		return errDeclined
 	}
-	for _, other := range b.games {
-		if other.ID != game && strings.HasPrefix(name, other.Prefix) && len(other.Prefix) > len(name)-len(tool) {
-			return errDeclined
-		}
-	}
 	return b.call(ctx, name, args, out)
 }

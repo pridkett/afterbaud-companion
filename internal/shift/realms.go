@@ -17,7 +17,10 @@ import (
 	"afterbaud-companion/internal/structured"
 )
 
-func init() { registerJob("the-realms", exploreRealms) }
+func init() {
+	registerJob("the-realms", exploreRealms)
+	RegisterSolo("the-realms", RealmsSupported)
+}
 
 var realmsList = structured.Tool{Kind: structured.Free, Fields: map[string]string{"after": "string", "limit": "integer"}}
 

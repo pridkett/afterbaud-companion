@@ -358,3 +358,18 @@ func testShift(t *testing.T, scenario string) {
 		time.Since(start).Round(time.Millisecond), f.requests.Load(), s.calls, s.opens, s.closes,
 		s.steps, s.combat, s.heals, s.deposits, s.replays, f.reports.Load())
 }
+
+// The executable and all its worker contracts are unchanged. Only the
+// authorized installation, tool namespace and player records are renamed.
+func TestAutonomousShiftRenamed(t *testing.T) {
+	f := newFixture(t, "summit")
+	f.setup(t)
+	out, err := f.companion(t, "", "scan").CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("summit  game_summit.  read,write  advice=board solo=thepit sharing=no reporting=yes")) || f.reports.Load() != 0 {
+		t.Fatalf("renamed worker discovery: %s", strings.ReplaceAll(string(out), f.token, "[redacted]"))
+	}
+	out, err = f.companion(t, "", "play", "-game", "summit", "-character", "Traveller", "-create", "-deterministic", "-heal", "-file").CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("checkout verified")) || f.reports.Load() != 1 || f.app.GamePresenceFor("summit", f.player).Self.Console {
+		t.Fatalf("renamed job: %s", strings.ReplaceAll(string(out), f.token, "[redacted]"))
+	}
+}

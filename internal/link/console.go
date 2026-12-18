@@ -45,6 +45,11 @@ func (b *Board) gameTool(game, suffix string) string {
 			if strings.HasPrefix(name, "afterbaud_") || strings.HasPrefix(name, "renegade_") || !b.tools[name] {
 				return ""
 			}
+			for _, other := range b.games {
+				if other.ID != game && len(other.Prefix) > len(g.Prefix) && strings.HasPrefix(name, other.Prefix) {
+					return ""
+				}
+			}
 			return name
 		}
 	}

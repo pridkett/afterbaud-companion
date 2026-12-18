@@ -71,7 +71,11 @@ func TestService(t *testing.T) {
 	games := []link.Game{{ID: "pit", Prefix: "game_", Rights: []string{"read"}}}
 	server := mcp.NewServer(&mcp.Implementation{Name: "board", Version: "1"}, nil)
 	tool := func(name string, f func(obj) obj) {
-		mcp.AddTool(server, &mcp.Tool{Name: name}, func(_ context.Context, _ *mcp.CallToolRequest, in obj) (*mcp.CallToolResult, obj, error) {
+		spec := &mcp.Tool{Name: name}
+		if fields, ok := bridgeInputs[name]; ok {
+			spec.InputSchema = inputs(fields)
+		}
+		mcp.AddTool(server, spec, func(_ context.Context, _ *mcp.CallToolRequest, in obj) (*mcp.CallToolResult, obj, error) {
 			out := f(in)
 			if out == nil {
 				return &mcp.CallToolResult{IsError: true}, nil, nil
@@ -112,7 +116,7 @@ func TestService(t *testing.T) {
 			if in["status"] != "available" {
 				t.Error("wrong initial status")
 			}
-			result["events"] = []obj{{"kind": "question", "cursor": cursor, "mode": "tips", "question_id": question, "text": "Where is the lantern?", "game": "pit", "invite": "invite-" + id, "generation": 2, "ttl_seconds": 30, "context": obj{"transcript": "secret-chat"}}}
+			result["events"] = []obj{{"kind": "question", "cursor": cursor, "mode": "tips", "question_id": question, "text": "Where is the lantern?", "game": "pit", "invite": "invite-" + id, "generation": 2, "ttl_seconds": 30, "context": obj{"transcript": "secret-chat", "objects": []obj{{"name": "secret-object"}}}}}
 		} else if id == "3" && in["status"] == "away" {
 			if len(left) != 0 {
 				t.Error("the final tip was discarded before the game could poll")
