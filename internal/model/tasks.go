@@ -86,22 +86,6 @@ func (r *Router) Summary(ctx context.Context, s Stats) (string, error) {
 	return text, err
 }
 
-// Check uses the real route and response validator, but only fictional data.
-func (r *Router) Check(ctx context.Context, task Task) error {
-	var err error
-	switch task {
-	case Hints:
-		_, err = r.Hint(ctx, Scene{Question: "Where is the lantern?", Panel: "world", Objects: []Object{{Name: "lantern", East: 2}}})
-	case Planning:
-		_, err = r.Plan(ctx, Turn{Game: "sample", Goal: "Rest", Options: []string{"wait"}})
-	case Summaries:
-		_, err = r.Summary(ctx, Stats{Game: "sample", Outcome: "finished", Turns: 2, Actions: 1})
-	default:
-		return errors.New("unknown model task")
-	}
-	return err
-}
-
 // Consider uses the live helper's existing call budget. Only the visible
 // object and operation reach inference. Never parse a new operation, handle
 // or target from the response.

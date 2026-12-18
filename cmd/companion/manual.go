@@ -20,7 +20,7 @@ var children = map[string][]string{
 	"feedback": {"fetch", "build"},
 	"night":    {"preview", "once", "watch", "status", "pause", "resume", "skip"},
 	"config":   {"init", "path"},
-	"model":    {"show", "check"},
+	"model":    {"show", "check", "compare"},
 	"report":   {"preview", "show", "file"},
 	"outbox":   {"day", "review", "send", "reconcile", "retry"},
 	"notebook": {"prepare", "import", "dial", "export"},
@@ -99,7 +99,7 @@ var pages = map[string]page{
 		[]string{"init", "init -profile home -headless -games exultimate,kitty-planets", "scan -profile home"},
 	},
 	"model": {
-		"show | check [options]",
+		"show | check | compare [options]",
 		"Inspect or test the provider for one task. TOML and environment defaults configure hints. Use a named model profiles JSON file for planning or summaries. A failed route never switches to another provider.",
 		[]string{"model show", "model check -task hints", "model show -models models.json -task planning"},
 	},
@@ -107,6 +107,11 @@ var pages = map[string]page{
 		"[options]",
 		"Inspect the endpoint, model, call budget and fields shared for a task. This works offline and makes no inference request.",
 		[]string{"model show", "model show -models models.json -task summaries"},
+	},
+	"model compare": {
+		"[-live -models FILE]",
+		"Replay fictional hints, planning and summaries offline on all three APIs. With -live, measure the three routes in the supplied file. Compare elapsed time, token counts, estimated cost and a simple expected-answer check. No board connection.",
+		[]string{"model compare", "model compare -live -models models.json"},
 	},
 	"model check": {
 		"[options]",

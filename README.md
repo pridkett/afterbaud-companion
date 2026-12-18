@@ -148,7 +148,10 @@ Both `scan` and `listen` accept `-profile NAME`. Without the flag they use the `
 ### Model selection
 
 Use [named model profiles](docs/MODELS.md) to route hints, planning and
-summaries independently. Run `companion model show -models models.json` to
+summaries independently. Profiles support compatible Chat Completions,
+Anthropic Messages and OpenAI Responses. Run `companion model compare` for
+an offline replay with fictional prompts, usage and prices.
+Run `companion model show -models models.json` to
 inspect the hints route offline or `companion model check -models models.json`
 to test it with one fictional question. Use the same `-models` file with
 `run` or `listen`, or set `COMPANION_MODELS`. With neither option, both commands
