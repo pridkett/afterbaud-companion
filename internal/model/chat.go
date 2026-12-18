@@ -59,7 +59,7 @@ func (r *Router) complete(ctx context.Context, task Task, instructions string, i
 	req.Header.Set("Content-Type", "application/json")
 	var key string
 	if p.KeyRef != "" {
-		key, err = profile.Secret(ctx, p.KeyRef)
+		key, err = profile.EndpointSecret(ctx, p.KeyRef, p.Endpoint)
 		if err != nil {
 			return "", err
 		}

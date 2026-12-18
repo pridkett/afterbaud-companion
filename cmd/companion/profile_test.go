@@ -75,6 +75,7 @@ func boardFixture(t *testing.T, board string) *fixture {
 
 func TestBoardProfiles(t *testing.T) {
 	ctx := t.Context()
+	t.Setenv("COMPANION_CONFIG", "")
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("AFTERBAUD_MCP_TOKEN", "first-key")
@@ -165,6 +166,7 @@ func TestBoardProfiles(t *testing.T) {
 }
 
 func TestLegacyBoard(t *testing.T) {
+	t.Setenv("COMPANION_CONFIG", "")
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("AFTERBAUD_MCP_TOKEN", "first-key")

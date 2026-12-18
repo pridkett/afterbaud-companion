@@ -1,0 +1,154 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func isolate(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, name := range []string{"COMPANION_CONFIG", "XDG_CONFIG_HOME", "AFTERBAUD_MCP_URL", "AFTERBAUD_MCP_TOKEN", "COMPANION_MODEL_URL", "COMPANION_MODEL", "COMPANION_MODEL_KEY"} {
+		t.Setenv(name, "")
+	}
+	return home
+}
+
+func TestPathAndInit(t *testing.T) {
+	home := isolate(t)
+	check := func(want string) {
+		t.Helper()
+		if got, err := Path(); err != nil || got != want {
+			t.Fatalf("path %q, %v, want %q", got, err, want)
+		}
+	}
+	check(filepath.Join(home, ".config/afterbaud-companion/config.toml"))
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", home)
+	check(filepath.Join(home, "afterbaud-companion/config.toml"))
+	t.Setenv("COMPANION_CONFIG", "~/private/settings.toml")
+	path := filepath.Join(home, "private/settings.toml")
+	check(path)
+	if _, err := Load(); err == nil {
+		t.Fatal("missing explicit file silently ignored")
+	}
+	t.Setenv("AFTERBAUD_MCP_TOKEN", "sensitive")
+	if err := Init(path, false); err != nil {
+		t.Fatal(err)
+	}
+	for p, mode := range map[string]os.FileMode{path: 0600, filepath.Dir(path): 0700} {
+		if info, err := os.Stat(p); err != nil || info.Mode().Perm() != mode {
+			t.Errorf("expected %o for %s", mode, p)
+		}
+	}
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || strings.Contains(string(raw), "sensitive") {
+		t.Fatal("template included environment credential")
+	}
+	if err := os.WriteFile(path, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if Init(path, false) == nil {
+		t.Fatal("replaced existing config")
+	}
+	if got, _ := os.ReadFile(path); string(got) != "keep" {
+		t.Fatal("modified existing config")
+	}
+	if err := Init(path, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCredentialFilesAndOverrides(t *testing.T) {
+	home := isolate(t)
+	t.Setenv("COMPANION_CONFIG", "~/settings.toml")
+	write := func(name, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(home, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("settings.toml", `[board]
+url = "https://board.example/mcp"
+token_file = "board.token"
+[model]
+url = "https://model.example/chat"
+name = "small"
+key_file = "~/provider.key"`)
+	write("board.token", "one\n")
+	t.Setenv("COMPANION_MODEL", "large")
+	cfg, err := Load()
+	if err != nil || cfg.ModelName != "large" {
+		t.Fatal("model name override", err)
+	}
+	if key, err := cfg.BoardKey.Resolve(cfg.BoardURL); err != nil || key != "one" {
+		t.Fatal("relative token file", err)
+	}
+	if _, err := cfg.ModelKey.Resolve(cfg.ModelURL); err == nil {
+		t.Fatal("missing key file")
+	}
+	write("provider.key", "two\r\n")
+	if key, err := cfg.ModelKey.Resolve(cfg.ModelURL); err != nil || key != "two" {
+		t.Fatal("home key file", err)
+	}
+	if err := os.Chmod(filepath.Join(home, "provider.key"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cfg.ModelKey.Resolve(cfg.ModelURL); err == nil {
+		t.Fatal("public key file")
+	}
+	t.Setenv("AFTERBAUD_MCP_URL", "https://other.example/mcp")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cfg.BoardKey.Resolve(cfg.BoardURL); err == nil {
+		t.Fatal("sent saved token to another board")
+	}
+	t.Setenv("AFTERBAUD_MCP_TOKEN", "replacement")
+	if key, err := cfg.BoardKey.Resolve(cfg.BoardURL); err != nil || key != "replacement" {
+		t.Fatal("token override", err)
+	}
+}
+
+func TestRejectUnsafeSettings(t *testing.T) {
+	home := isolate(t)
+	path := filepath.Join(home, "settings.toml")
+	t.Setenv("COMPANION_CONFIG", path)
+	for _, input := range []string{`board.token = "sensitive`, `model.sensitive = "secret"`, `board.token = ["sensitive"]`} {
+		if err := os.WriteFile(path, []byte(input), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(); err == nil || strings.Contains(err.Error(), "sensitive") {
+			t.Fatal("invalid TOML accepted or exposed")
+		}
+	}
+	if err := os.WriteFile(path, []byte(`board.token = "sensitive"`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(path, path+".link"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("COMPANION_CONFIG", path+".link")
+	if _, err := Load(); err == nil {
+		t.Fatal("followed symlink")
+	}
+	t.Setenv("COMPANION_CONFIG", path)
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(); err == nil {
+		t.Fatal("accepted public settings")
+	}
+}

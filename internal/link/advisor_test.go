@@ -123,6 +123,8 @@ func TestAdvice(t *testing.T) {
 			if rows := b.Catalog(); len(rows) != 1 || !strings.Contains(rows[0], "advice tools") {
 				t.Fatal(rows)
 			}
+			t.Setenv("COMPANION_CONFIG", "")
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 			t.Setenv("COMPANION_MODELS", "")
 			t.Setenv("COMPANION_MODEL_URL", provider.URL)
 			t.Setenv("COMPANION_MODEL_KEY", "MODEL_KEY")

@@ -41,8 +41,9 @@ export COMPANION_MODELS="$PWD/models.json"
 ```
 
 Use `-models FILE` on any of those commands to override the file. With neither
-setting, the original `COMPANION_MODEL_URL`, `COMPANION_MODEL` and optional
-`COMPANION_MODEL_KEY` configure hints alone. The legacy timeout is 30 seconds,
+setting, the [TOML defaults](../README.md#save-your-settings) configure
+hints alone. `COMPANION_MODEL_URL`, `COMPANION_MODEL` and `COMPANION_MODEL_KEY`
+override `model.url`, `model.name` and `model.key` or `model.key_file`. The legacy timeout is 30 seconds,
 the context allowance is 65536 bytes and the output cap is 100 tokens.
 
 ## What leaves this machine
@@ -64,7 +65,8 @@ credentials and screenshots. They keep no history. The provider may retain
 requests. Use HTTPS outside loopback. Supply bearer credentials privately
 via `env:COMPANION_MODEL_KEY` or a named `env:COMPANION_MODEL_KEY_*` or
 `keychain:COMPANION_MODEL_KEY_*` entry in the companion credential store.
-Omit `key_ref` for keyless access. Never reuse board secrets.
+To use the TOML credential at the same endpoint, set `key_ref` to
+`config:model`. Omit `key_ref` for keyless access. Never reuse board secrets.
 
 ## Limits
 

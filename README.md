@@ -9,6 +9,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | Command | What works here |
 | --- | --- |
 | `companion demo` | Offline, interactive 256-color ANSI preview with sample data. Add `-kitty` for the pixel-art banner. |
+| `companion config` | Show setting sources. Use `config init` to create a private TOML template and `config path` to locate it. |
 | `companion init` | Guided or headless setup for a named player profile. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
 | `companion model show` or `companion model check` | Inspect a task route offline or send one synthetic request. |
@@ -31,29 +32,78 @@ Omit `-kitty` for ANSI. Press **1**, **2**, **3** or **Tab** to switch screens, 
 
 ## Try a board
 
-Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to the selected game for tips. Keep board administration and inbox access off. Load the key privately into `AFTERBAUD_MCP_TOKEN` using your secret manager or a hidden shell prompt. The listener needs the unified endpoint.
+Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to the selected game for tips. Keep board administration and inbox access off.
+
+### Save your settings
+
+The same commands work as in mediagen. Run these once, then edit the template
+to point at your board's unified endpoint.
+
+```sh
+./bin/companion config init
+"$EDITOR" "$(./bin/companion config path)"
+```
+
+Companion reads `~/.config/afterbaud-companion/config.toml`, including on macOS.
+Set `XDG_CONFIG_HOME` to change the root in place of `~/.config`, or set
+`COMPANION_CONFIG` to a specific file. A missing default file is fine.
+An explicitly selected file must exist. Only `config init --force` replaces
+existing settings with a fresh template.
+
+```toml
+[board]
+url = "http://127.0.0.1:8080/mcp"
+token = "replace-with-your-player-key"
+
+[model]
+url = "http://127.0.0.1:8081/v1/chat/completions"
+name = "your-installed-model-id"
+# key = "replace-with-your-model-key"  # omit for keyless inference
+```
+
+The model section is optional for discovery. Run `./bin/companion config` to
+check where each default comes from without printing values, then run
+`./bin/companion scan`.
+
+**Credentials are plaintext.** The template is created with mode `0600` in
+a directory created with mode `0700`. To store secrets separately, replace
+`token` with `token_file = "board.token"` or `key` with `key_file = "model.key"`.
+Use one line per credential file. Relative paths start beside the TOML file
+and `~/` starts in your home directory. Keep all three files private
+(`chmod 600`). Companion rejects symlinks and group or world access.
+Use a different key for each service.
+
+Nonempty environment variables override individual settings. You can also
+skip the file entirely. For example, load `AFTERBAUD_MCP_TOKEN` privately from
+your secret manager, then run
 
 ```sh
 export AFTERBAUD_MCP_URL='http://127.0.0.1:8080/mcp'
 ./bin/companion scan
 ```
 
+If you change a URL supplied in TOML, provide the corresponding credential
+for the new URL. Companion refuses to forward the file's credential to a
+different endpoint.
+
 HTTP is allowed only on loopback. Use HTTPS for a remote board. Keep credentials out of URLs, shell arguments and profile files. The scanner calls only `afterbaud_get_permissions`, `afterbaud_list_games` and paginated `tools/list` after connecting. A granted installation with no advertised tools may have an unavailable worker. A missing installation may have lost its grant. Unsupported games can still advertise console or structured tools. Discovery never opens a console or plays a turn.
 
 ### Player profiles
 
-Run `./bin/companion init` for guided setup. Press Enter to use the environment settings above and select one or more installation IDs from the catalog. For unattended setup use this equivalent command with the environment already configured.
+Run `./bin/companion init` for guided setup. Press Enter to use your configured defaults and select one or more installation IDs from the catalog. For unattended setup with the same defaults, run
 
 ```sh
-./bin/companion init -headless -profile home -games exultimate -key-ref env:AFTERBAUD_MCP_TOKEN
+./bin/companion init -headless -profile home -games exultimate
 ./bin/companion scan -profile home
 ```
+
+When the TOML file supplies a token, setup saves only the reference `config:board`. Otherwise the default is `env:AFTERBAUD_MCP_TOKEN`. Existing profiles keep their own endpoints and credential references.
 
 Use `-url` to override the board endpoint at setup. Separate installation IDs with commas. To use an existing credential store entry, pass `-key-ref keychain:home`. Use service `afterbaud-companion` and account `home` for the generic password in macOS Keychain or the matching service and account attributes in Linux Secret Service (`secret-tool`). Choose a different account name for each key. Names starting with `COMPANION_MODEL_KEY` are reserved for models.
 
 Profiles live in `afterbaud-companion/board-NAME.json` under your OS user configuration directory. The private file stores the endpoint, opaque board and account IDs, enabled installations and credential reference. Rotate the key at its source. Every connection verifies both IDs and current grants. Player mode refuses SysOp and administrator keys. Choose a new name to change the selection or pair another account. Existing names cannot be overwritten.
 
-Both `scan` and `listen` accept `-profile NAME`. Without the flag they use the `default` profile created by plain `init`. If that profile does not exist, they use the environment directly, including for older boards without stable identity fields. These temporary connections cannot verify a previous identity.
+Both `scan` and `listen` accept `-profile NAME`. Without the flag they use the `default` profile created by plain `init`. If that profile does not exist, they use the environment and TOML defaults, including for older boards without stable identity fields. These temporary connections cannot verify a previous identity.
 
 ### Model selection
 
@@ -61,8 +111,9 @@ Use [named model profiles](docs/MODELS.md) to route hints, planning and
 summaries independently. Run `companion model show -models models.json` to
 inspect the hints route offline or `companion model check -models models.json`
 to test it with one fictional question. Use the same `-models` file with
-`run` or `listen`, or set `COMPANION_MODELS`. The environment-only setup below still
-works when no file is selected.
+`run` or `listen`, or set `COMPANION_MODELS`. With neither option, both commands
+use the model settings above. The exports below are optional if you filled
+in `[model]`.
 
 ### Keep a helper available
 

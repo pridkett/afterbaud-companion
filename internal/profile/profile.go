@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+
+	"afterbaud-companion/internal/config"
 )
 
 type Profile struct {
@@ -39,11 +41,38 @@ var validName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$`)
 var validRef = regexp.MustCompile(`^(env:[a-zA-Z_][a-zA-Z0-9_]*|keychain:[a-zA-Z0-9_][a-zA-Z0-9_.-]*)$`)
 
 func ValidateBoardRef(ref string) error {
+	if ref == config.BoardRef {
+		return nil
+	}
 	_, name, _ := strings.Cut(ref, ":")
 	if !validRef.MatchString(ref) || strings.HasPrefix(name, "COMPANION_MODEL_KEY") {
 		return errors.New("use a board credential reference like env:AFTERBAUD_MCP_TOKEN or keychain:board")
 	}
 	return nil
+}
+
+// EndpointSecret resolves config references only for their intended URL.
+// Existing explicit environment and keychain references stay independent.
+func EndpointSecret(ctx context.Context, ref, endpoint string) (string, error) {
+	if ref != config.BoardRef && ref != config.ModelRef {
+		return Secret(ctx, ref)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return "", err
+	}
+	if ref == config.BoardRef {
+		return cfg.BoardKey.Resolve(endpoint)
+	}
+	key, err := cfg.ModelKey.Resolve(endpoint)
+	if err != nil {
+		return "", err
+	}
+	// Offline model checks have no active board connection to catch reuse.
+	if boardKey, err := cfg.BoardKey.Resolve(cfg.BoardURL); err == nil && key == boardKey {
+		return "", errors.New("use a separate model credential")
+	}
+	return key, nil
 }
 
 // Secret reads an existing entry. Only service and account names reach argv.
