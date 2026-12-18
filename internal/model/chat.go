@@ -46,6 +46,13 @@ func (r *Router) complete(ctx context.Context, task Task, instructions string, i
 	if err != nil {
 		return "", err
 	}
+	return r.exchange(ctx, task, body, nil)
+}
+
+// exchange applies the same credential, budget, timeout and reply checks
+// to every round. Only an active hint with offered tools may accept a call.
+func (r *Router) exchange(ctx context.Context, task Task, body []byte, call *hintCall) (string, error) {
+	p := r.routes[task]
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.Endpoint, bytes.NewReader(body))
@@ -127,6 +134,9 @@ func (r *Router) complete(ctx context.Context, task Task, instructions string, i
 	}
 	if r.observe != nil {
 		r.observe(usage)
+	}
+	if err != nil && call != nil && call.parse(p.API, raw) {
+		return "", nil
 	}
 	text = strings.TrimSpace(text)
 	if err != nil || text == "" || strings.HasPrefix(text, "/") || !printable(text) || (key != "" && strings.Contains(text, key)) {

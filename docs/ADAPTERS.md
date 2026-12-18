@@ -34,9 +34,10 @@ selects a job.
    question. Enter on an empty line cancels. You can ask about a legacy
    game by naming it in your question.
 
-Only the submitted text supplies game information to the model. The
-board uses an existing helper grant without launching the door or
-sending a screen, scene or game controls. Older boards may offer only
+The board sends the question without launching the door or sending a
+screen, scene or controls. Companion identifies supported games by their
+public titles. Its model can request [approved player reads](MODELS.md)
+for the selected installation, including saved BRE balances. Older boards may offer only
 in-game invitations. `terminal_only` entries require board read access
 to discover and cannot be selected for a helper or job.
 

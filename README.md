@@ -177,6 +177,11 @@ when the adapter name differs. With an available helper, choose **A** in
 the board's Door games menu where offered to ask a private question
 without launching a game. Terminal-only entries are for display.
 
+The helper gives its model [read-only MCP tools](docs/MODELS.md#private-questions-and-mcp-tools)
+when the game supports them. For example, in [BRE](docs/BRE.md) the model
+can check saved gold and bank deposits before answering a money question.
+Each model round counts toward your call budget.
+
 ### Player profiles
 
 Run `./bin/companion init` for guided setup. Press Enter to use your configured defaults and select one or more installation IDs from the catalog. For unattended setup with the same defaults, run

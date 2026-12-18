@@ -58,7 +58,7 @@ Otherwise the default is Chat Completions, except for the Anthropic host
 which defaults to Messages. Other custom paths are used as given.
 
 Use a model ID supported by the chosen API, with forced tool selection
-for native planning. Requests are independent and non-streaming.
+for native planning. Requests are non-streaming. Each question starts a fresh conversation.
 
 | `api` | Example full URL | Credential header |
 | --- | --- | --- |
@@ -91,11 +91,31 @@ local-only inference and check that the server itself runs locally.
 
 Messages sends the system instructions separately and uses
 `anthropic-version: 2023-06-01`. Responses sets `store` to false and
-sends only the instructions and current input, without a conversation
-or previous response ID. The client discards leading reasoning or thinking
-blocks and requires a single answer. Extra answers, mixed text and tools,
-unknown tools, partial completion states and malformed proposals all fail
-the request.
+uses no conversation or previous response ID. For tool calls it carries
+opaque encrypted reasoning forward within the same question. Only the
+final printable answer reaches the player.
+
+## Private questions and MCP tools
+
+For `companion run` and the dashboard helper, use a model that supports
+function calls. A question starts with the game instructions and available
+read-only tool definitions. The model can request one lookup at a time,
+inspect its result and ask for another before answering. Each lookup
+requires the original player grant and a compatible read-only MCP tool.
+The helper binds the account and installation locally. No model-supplied
+arguments, console input, mail reads or game actions are accepted.
+
+BRE offers saved balances, a realm overview and the player guide. The
+helper also recognizes the same guide contract on other installations
+and the Kitty Planets rules overview. Games without compatible tools
+still receive scene-based advice. No game lookup runs while idle.
+An unavailable result lets the model explain a missing fact or try another
+read. Losing the player grant stops the lookup.
+
+Each tool can run once, with at most three reads per question. Each model
+request uses a call from the configured budget, including the final
+answer. With one call left Companion asks for a direct answer. The
+original question deadline covers the entire exchange.
 
 ## Compare routes
 
@@ -138,13 +158,13 @@ Each request includes task instructions, model ID and token cap.
 
 | Task | Live data sent to the chosen endpoint |
 | --- | --- |
-| hints | Submitted question, visible panel, object names, verbs and relative coordinates |
+| hints | Submitted question, public game title, visible panel, object names, verbs, relative coordinates, approved tool definitions and requested game readings or rules |
 | planning | Game, goal, numeric stats and adapter-supplied options |
 | summaries | Game, outcome and counts of turns and actions |
 
 Names may identify players. Leave secrets out of questions, model IDs and
 URLs. The adapters omit raw transcripts, unsent drafts, chat logs, board
-credentials and screenshots. They keep no history. The provider may retain
+credentials and screenshots. They discard the exchange after each question. The provider may retain
 requests. Use HTTPS outside loopback. Supply API credentials privately
 via `env:COMPANION_MODEL_KEY` or a named `env:COMPANION_MODEL_KEY_*` or
 `keychain:COMPANION_MODEL_KEY_*` entry in the companion credential store.
@@ -155,7 +175,7 @@ To use the TOML credential at the same endpoint, set `key_ref` to
 
 - All limits must be positive. The timeout covers credential lookup and
   the HTTP exchange. Input size counts UTF-8 bytes of the system instructions
-  and serialized game data, plus any planning tool definition. Oversized
+  and serialized game data, plus any planning tool definition. Tool-enabled hints count the entire serialized request including prior results. Oversized
   inputs fail before sending.
 - Chat and Messages receive `max_tokens`. Responses receives
   `max_output_tokens`. The client rejects reported
@@ -170,4 +190,4 @@ To use the TOML credential at the same endpoint, set `key_ref` to
   decimal index. Native APIs must return one `choose_option` call with a
   single integer field, for example `{"index":0}`. The selected option
   is untrusted. The caller must verify permission, current state and budgets
-  before any action. The model adapter cannot dispatch tools.
+  before any action. Planning cannot dispatch game tools.

@@ -59,9 +59,22 @@ companion play -profile home -game bre-native -character Example \
 submit after confirmed closure. Retry delivery separately from play.
 
 With a helper available, press `!` at the ANSI realm menu to ask a
-private question. The helper receives the submitted question without
-a copy of the realm sheet. Escape cancels a draft. Dismissing the
-answer returns to the same menu without consuming a turn.
+private question. Escape cancels a draft. The terminal sends the
+submitted text without a screen or realm sheet. The model can ask
+Afterbaud for specific data through these read-only BRE tools.
+
+| Tool | What the model receives |
+| --- | --- |
+| `get_realm_balances` | Saved gold on hand, bank balance and total GM |
+| `get_realm_overview` | Saved turns, protection, population, tax, support, food, regions and forces |
+| `get_player_guide` | Built-in player manual |
+
+For example, ask “How much money do I have?” A balance lookup and
+answer use two model calls. Saved figures can differ from unsaved
+terminal changes. The helper never opens a second console or spends a
+turn for advice. Use a BRE worker that advertises these reads, then
+reconnect Companion to refresh the catalog. Older workers still support
+general advice.
 
 ## Local verification
 
@@ -72,6 +85,6 @@ PATH and compatible local Afterbaud and BRE checkouts.
 AFTERBAUD_DIR=/path/to/Renegade BRE_SOURCE_DIR=/path/to/bre ./scripts/pairing.sh bre
 ```
 
-The disposable world exercises an ANSI question, held world lock,
+The disposable world exercises a model-requested balance lookup during an ANSI question, held world lock,
 lost reply, terminal takeover, one committed purchase, explicit resume
 and verified checkout. It uses a local model fixture and no live account.

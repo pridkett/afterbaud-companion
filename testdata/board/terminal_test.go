@@ -96,12 +96,18 @@ func (f *fixtureBoard) startWorld(t *testing.T, socket string, opts ...string) {
 
 func (f *fixtureBoard) play(t *testing.T, profile, script string, gameArgs ...string) {
 	t.Helper()
+	f.playWithModel(t, profile, script, "Try the gate.", 1, func(w http.ResponseWriter, r *http.Request, _ int64) {
+		checkModelRequest(t, r, f.token)
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"Try the gate."}}]}`)
+	}, gameArgs...)
+}
+
+func (f *fixtureBoard) playWithModel(t *testing.T, profile, script, answer string, wantCalls int64, respond func(http.ResponseWriter, *http.Request, int64), gameArgs ...string) {
+	t.Helper()
 	f.setup(t)
 	var calls, answers atomic.Int64
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		checkModelRequest(t, r, f.token)
-		fmt.Fprint(w, `{"choices":[{"message":{"content":"Try the gate."}}]}`)
+		respond(w, r, calls.Add(1))
 	}))
 	t.Cleanup(model.Close)
 	f.startHelper(t, "North", model.URL)
@@ -116,7 +122,7 @@ func (f *fixtureBoard) play(t *testing.T, profile, script string, gameArgs ...st
 			if q.Op != "poll" || r.Answer == "" {
 				return
 			}
-			if r.Answer != "Try the gate." {
+			if r.Answer != answer {
 				t.Error("unexpected answer")
 			}
 			if answers.Add(1) == 1 {
@@ -132,7 +138,7 @@ func (f *fixtureBoard) play(t *testing.T, profile, script string, gameArgs ...st
 	if err := cmd.Run(); err != nil {
 		t.Errorf("AgentTerm: %v", err)
 	}
-	if calls.Load() != 1 || f.replies.Load() != 1 || answers.Load() != 1 {
+	if calls.Load() != wantCalls || f.replies.Load() != 1 || answers.Load() != 1 {
 		t.Fatalf("model calls %d, accepted %d, delivered %d", calls.Load(), f.replies.Load(), answers.Load())
 	}
 }

@@ -199,7 +199,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 						return errors.New("missing question cursor")
 					}
 					q.deadline = time.Now().Add(time.Duration(q.TTL) * time.Second)
-					active = startHint(ctx, router, q)
+					active = b.startHint(ctx, router, q)
 					break
 				}
 			}
@@ -255,7 +255,7 @@ type job struct {
 	accepted bool
 }
 
-func startHint(ctx context.Context, r *model.Router, q question) *job {
+func (b *Board) startHint(ctx context.Context, r *model.Router, q question) *job {
 	ctx, cancel := context.WithDeadline(ctx, q.deadline)
 	j := &job{q: q, cancel: cancel, done: make(chan struct{})}
 	go func() {
@@ -270,14 +270,12 @@ func startHint(ctx context.Context, r *model.Router, q question) *job {
 		}
 		scene := q.Scene
 		scene.Question = q.Text
-		game := q.Game
 		if scene.Panel == "" {
-			// The board menu overlay sends a question without a game
-			// scene. Do not infer a location, reveal the ID or send objects.
-			game = ""
+			// Board questions and older doors can both lack a scene.
+			// Never assume a location or forward panel-less objects.
 			scene = model.Scene{Question: q.Text, Panel: "private question"}
 		}
-		answer, err := r.GameHint(ctx, game, scene)
+		answer, err := r.GuidedHint(ctx, q.Game, scene, b.hintTools(q.Game))
 		if err == nil {
 			j.answer = answer
 		}

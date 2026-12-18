@@ -220,7 +220,7 @@ func (r *Router) Describe(task Task) (string, error) {
 	var fields string
 	switch task {
 	case Hints:
-		fields = "submitted question, panel, visible object names, verbs and relative coordinates"
+		fields = "submitted question, panel, visible objects and available read-only game tool results (including saved player stats and rules)"
 	case Planning:
 		fields = "game, goal, numeric stats and available options"
 	case Summaries:
