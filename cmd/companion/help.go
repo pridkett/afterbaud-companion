@@ -121,7 +121,7 @@ func (d display) line(label, body string, indent int, shell bool) {
 var indexLabels = map[string]string{
 	"demo": "Offline dashboard", "config": "Local settings", "scan": "Check game access",
 	"init": "Save a player profile", "model": "Check a model route",
-	"feedback": "Fetch SysOp activity", "night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
+	"feedback": "Build SysOp feedback", "night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
 	"status": "Check helper state", "pause": "Suspend the helper", "resume": "Reconnect the helper", "stop": "End the helper",
 	"notebook": "Player notes and goals", "journal": "Check pending actions", "report": "Review a game report", "outbox": "Verify report delivery",
 }
