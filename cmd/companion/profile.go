@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"afterbaud-companion/internal/config"
 	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/profile"
 )
@@ -31,11 +32,18 @@ func openBoard(ctx context.Context, name string) (*link.Board, *profile.Profile,
 	}
 	p, err := profile.Load(name)
 	if implicit && errors.Is(err, os.ErrNotExist) {
-		endpoint := os.Getenv("AFTERBAUD_MCP_URL")
-		if endpoint == "" {
-			return nil, nil, errors.New("run companion init or set AFTERBAUD_MCP_URL to your board's /mcp endpoint")
+		cfg, err := config.Load()
+		if err != nil {
+			return nil, nil, err
 		}
-		b, err := link.Connect(ctx, endpoint, os.Getenv("AFTERBAUD_MCP_TOKEN"))
+		if cfg.BoardURL == "" {
+			return nil, nil, errors.New("set board.url with companion config init or set AFTERBAUD_MCP_URL to your board's /mcp endpoint")
+		}
+		key, err := cfg.BoardKey.Resolve(cfg.BoardURL)
+		if err != nil {
+			return nil, nil, err
+		}
+		b, err := link.Connect(ctx, cfg.BoardURL, key)
 		return b, nil, err
 	}
 	if err != nil {
@@ -82,15 +90,24 @@ func setup(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	flags := flag.NewFlagSet("init", flag.ContinueOnError)
 	name := flags.String("profile", "default", "new player profile")
 	headless := flags.Bool("headless", false, "disable prompts")
-	endpoint := flags.String("url", "", "board /mcp URL (defaults to AFTERBAUD_MCP_URL)")
-	ref := flags.String("key-ref", "env:AFTERBAUD_MCP_TOKEN", "env:NAME or keychain:NAME, never the key itself")
+	endpoint := flags.String("url", "", "board /mcp URL (defaults to AFTERBAUD_MCP_URL or board.url)")
+	ref := flags.String("key-ref", "", "config:board, env:NAME or keychain:NAME, never the key itself")
 	games := flags.String("games", "", "comma-separated installation IDs")
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}
 
-	if *endpoint == "" {
-		*endpoint = os.Getenv("AFTERBAUD_MCP_URL")
+	if *endpoint == "" || *ref == "" {
+		cfg, err := config.Load()
+		if err != nil {
+			return err
+		}
+		if *endpoint == "" {
+			*endpoint = cfg.BoardURL
+		}
+		if *ref == "" {
+			*ref = cfg.BoardKey.Ref()
+		}
 	}
 	scanner := bufio.NewScanner(in)
 	prompt := func(label string, value *string) error {
@@ -107,7 +124,7 @@ func setup(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		if err := prompt("Board /mcp URL (Enter uses configured URL)", endpoint); err != nil {
 			return err
 		}
-		if err := prompt("Key reference env:NAME or keychain:NAME (Enter uses configured reference, never paste a key)", ref); err != nil {
+		if err := prompt("Key reference config:board, env:NAME or keychain:NAME (Enter uses configured reference, never paste a key)", ref); err != nil {
 			return err
 		}
 	}
@@ -119,7 +136,7 @@ func setup(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	key, err := profile.Secret(ctx, *ref)
+	key, err := profile.EndpointSecret(ctx, *ref, *endpoint)
 	if err != nil {
 		return err
 	}
@@ -130,7 +147,7 @@ func setup(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	defer b.Close()
 	board, account := b.Identity()
 	if board == "" || account == "" {
-		return errors.New("board lacks verified identities. Upgrade Afterbaud or use environment-only scan/listen")
+		return errors.New("board lacks verified identities. Upgrade Afterbaud or use scan/listen without a profile")
 	}
 	showCatalog(out, b)
 	if !*headless && *games == "" {

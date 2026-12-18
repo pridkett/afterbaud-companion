@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode"
 
+	"afterbaud-companion/internal/config"
 	"afterbaud-companion/internal/profile"
 )
 
@@ -70,8 +71,8 @@ func New(cfg Config) (*Router, error) {
 		if err := profile.ValidateEndpoint(p.Endpoint); err != nil {
 			return nil, err
 		}
-		if p.KeyRef != "" && !keyPattern.MatchString(p.KeyRef) {
-			return nil, errors.New("use env:COMPANION_MODEL_KEY or a named COMPANION_MODEL_KEY_* credential")
+		if p.KeyRef != "" && p.KeyRef != config.ModelRef && !keyPattern.MatchString(p.KeyRef) {
+			return nil, errors.New("use config:model, env:COMPANION_MODEL_KEY or a named COMPANION_MODEL_KEY_* credential")
 		}
 		timeout, err := time.ParseDuration(p.Timeout)
 		if err != nil || timeout <= 0 || p.ContextBytes < 1 || p.MaxTokens < 1 || p.CallBudget < 1 {
@@ -97,16 +98,20 @@ func Load(path string) (*Router, error) {
 	return LoadForListen(path, 10)
 }
 
-// LoadForListen preserves the explicit -limit in environment-only mode.
+// LoadForListen preserves the explicit -limit when using default settings.
 // A named profile's configured budget can never be increased by a flag.
 func LoadForListen(path string, legacyLimit int) (*Router, error) {
 	if path == "" {
 		path = os.Getenv("COMPANION_MODELS")
 	}
 	if path == "" {
-		p := Profile{Endpoint: os.Getenv("COMPANION_MODEL_URL"), Model: os.Getenv("COMPANION_MODEL"), Timeout: "30s", ContextBytes: 64 << 10, MaxTokens: 100, CallBudget: legacyLimit}
-		if os.Getenv("COMPANION_MODEL_KEY") != "" {
-			p.KeyRef = "env:COMPANION_MODEL_KEY"
+		defaults, err := config.Load()
+		if err != nil {
+			return nil, err
+		}
+		p := Profile{
+			Endpoint: defaults.ModelURL, Model: defaults.ModelName, KeyRef: defaults.ModelKey.Ref(),
+			Timeout: "30s", ContextBytes: 64 << 10, MaxTokens: 100, CallBudget: legacyLimit,
 		}
 		return New(Config{Profiles: map[string]Profile{"legacy": p}, Tasks: map[Task]string{Hints: "legacy"}})
 	}
