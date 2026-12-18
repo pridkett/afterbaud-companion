@@ -53,6 +53,10 @@ companion play -profile home -game thepit -character Traveller \
 
 ## Review and recovery
 
+At check-in, the companion may propose a [retest](REPORT.md#retests-during-play)
+based on your previous feedback and an operator's fix notice. It watches
+the same bout without spending additional turns.
+
 The command prints a local visit ID before entry and a short recap at
 the end. [Private notes](NOTEBOOK.md) record visible state, results and
 next steps. Use `companion report show -profile home -id ID` to inspect

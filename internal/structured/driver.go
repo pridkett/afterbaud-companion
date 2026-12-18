@@ -88,11 +88,12 @@ type Decision struct {
 // TurnsUsed sums observed balance decreases after acknowledged orders,
 // independently of the conservative policy reservations on every attempt.
 type Result struct {
-	Reason           string
-	Problems         []string
-	Steps, TurnsUsed int
-	Turns            *int
-	Closed, Pending  bool
+	Reason               string
+	Problems             []string
+	Steps, TurnsUsed     int
+	Turns                *int
+	Closed, Pending      bool
+	StateRead, ActionAck bool
 }
 
 const (
@@ -243,6 +244,7 @@ func (p *player) play(ctx context.Context) string {
 				view.Stale = true
 				continue
 			}
+			p.result.ActionAck = len(raw) != 0
 			view.LastTool, view.Last = d.Tool, raw
 			if before.Turns != nil && view.Turns != nil {
 				used := *before.Turns - *view.Turns

@@ -26,6 +26,15 @@ func (b *Board) BoardDay(ctx context.Context, game string) (string, error) {
 	return a.Day, err
 }
 
+type activityDay struct {
+	Day   string
+	Games []struct {
+		Game, Player string
+		Played       time.Time `json:"last_played"`
+		Reports      []Report
+	}
+}
+
 // Activity uses the board clock when day is empty.
 func (b *Board) Activity(ctx context.Context, game, day string) (Activity, error) {
 	if !b.Enabled(game) || !b.HasTool("afterbaud_get_agent_activity") {
@@ -35,17 +44,14 @@ func (b *Board) Activity(ctx context.Context, game, day string) (Activity, error
 	if day != "" {
 		in["day"] = day
 	}
-	var result struct {
-		Day   string
-		Games []struct {
-			Game    string
-			Played  time.Time `json:"last_played"`
-			Reports []Report
-		}
-	}
+	var result activityDay
 	if err := b.call(ctx, "afterbaud_get_agent_activity", in, &result); err != nil {
 		return Activity{}, err
 	}
+	return result.validate(game, day)
+}
+
+func (result activityDay) validate(game, day string) (Activity, error) {
 	invalid := errors.New("invalid or ambiguous player activity")
 	if _, err := time.Parse(time.DateOnly, result.Day); err != nil || (day != "" && day != result.Day) || result.Games == nil || len(result.Games) > 1 {
 		return Activity{}, invalid
@@ -58,6 +64,9 @@ func (b *Board) Activity(ctx context.Context, game, day string) (Activity, error
 		}
 		for i := range g.Reports {
 			r := &g.Reports[i]
+			if r.Game != "" && r.Game != game {
+				return Activity{}, invalid
+			}
 			r.Game = game
 			if r.At.IsZero() || r.Validate() != nil {
 				return Activity{}, invalid

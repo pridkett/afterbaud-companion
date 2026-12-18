@@ -69,6 +69,10 @@ type Result struct {
 	Turns           *int
 	Closed, Pending bool
 	RetryAfter      time.Duration
+	// Explicit tool evidence. Steps can include a terminal frame, and
+	// a closed seat need not have needed a close_console call.
+	OpenReady, InputReady, CloseAck      bool
+	InputAttempted, StateRead, ActionAck bool
 }
 
 const (
@@ -110,6 +114,7 @@ func Play(ctx context.Context, board Board, run *policy.Run, log *journal.Journa
 				problem = closed.Reason
 			}
 		}
+		p.result.CloseAck = problem == ""
 		if problem != "" {
 			p.result.Problems = append(p.result.Problems, "close: "+problem)
 			if p.result.Reason == Completed {
@@ -174,6 +179,11 @@ func (p *player) play(ctx context.Context, opts Options) string {
 		if !f.Ready || strings.TrimSpace(f.Prompt) == "" {
 			return Unexpected
 		}
+		if p.result.Steps == 0 {
+			p.result.OpenReady = true
+		} else {
+			p.result.InputReady = true
+		}
 		d := opts.Decide(ctx, f)
 		if d.Turns != nil && *d.Turns >= 0 {
 			n := *d.Turns
@@ -198,6 +208,7 @@ func (p *player) play(ctx context.Context, opts Options) string {
 		}
 		last, keys = f, d.Keys
 		args := map[string]any{"session": p.session, "step": f.Step + 1, "expect_prompt": f.Prompt, "keys": keys}
+		p.result.InputAttempted = true
 		f, problem = p.call(ctx, inputTool, d.Op, args)
 		if problem == "" {
 			p.result.Steps++

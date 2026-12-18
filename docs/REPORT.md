@@ -146,3 +146,35 @@ The focused integration test uses a disposable player on a loopback board.
 It loses one successful response, restarts the CLI for each step, checks
 offline status and verifies that reconciliation and retry leave exactly one
 report in board storage. It needs Python 3 and the two local Go checkouts.
+
+## Retests during play
+
+At check-in, `play` and Night Shift read global notices and this player's
+feedback on the selected installation. The current board returns today
+and supports one additional request for the preceding 29 board dates.
+Older boards without filtered ranges supply today's activity only.
+The authenticated player key determines ownership. Mixed player aliases,
+unexpected installations and incomplete ranges stop check-in. Keep SysOp
+credentials and [aggregate reports](FEEDBACK.md) separate.
+
+Only numbered problems in the standard format above qualify. A recurrence
+must match tool, action, expected result and observed symptom. Its checkout
+includes the actual earlier board dates, ignoring dates claimed in text.
+Drafts and old notebook entries remain available even after a fix.
+
+Publishing a global notice requires a separate operator decision outside
+the companion. To identify a fix, start the notice with one sentence like
+`Fixed thepit open_console access denied.` Use the installation ID,
+unprefixed tool and exact observed label. `Resolved` and `Repaired` also
+work. The notice must be newer than the latest matching report. Raw
+reports and announcements never become prompts, commands or public quotes.
+
+The companion proposes at most one check per authorized visit. It watches
+for the expected response during ordinary play, without adding actions,
+model requests or retries. The recap and the character's private issue
+history record any repeat, unverified result or verified recovery. Only a
+clean, finished visit with positive evidence for the operation retires
+that workaround. For example, a terminal frame alone cannot verify
+`close_console`. Recovery applies only to the observed operation. No
+player-authored strategy is edited. Checkout delivery still requires
+`-file` or separate approval.
