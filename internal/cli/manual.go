@@ -100,8 +100,8 @@ var pages = map[string]page{
 	},
 	"init": {
 		"[-profile NAME] [-headless -games IDS] [options]",
-		"Press Enter for a local board or enter its HTTPS /mcp address. Paste a player key at the hidden prompt or press Enter to use a configured key. Pick games by number or type all. Pasted keys are saved in private plaintext TOML after the board verifies your account.",
-		[]string{"init --profile home", "init -profile home -headless -games exultimate,kitty-planets", "scan -profile home"},
+		"Press Enter for a local board or enter its HTTPS /mcp address. Paste a player key at the hidden prompt or press Enter to use a configured key. Pick games by number or type all. Choose Ollama, LM Studio, OpenAI or a compatible server for hints. Enter a model ID and paste a separate API key if needed. Keys are saved in private plaintext TOML. Press Enter at the LLM menu to skip or keep your settings. Run init again with the same profile to change the shared model.",
+		[]string{"init --profile home", "init -profile home -headless -games exultimate,kitty-planets", "model show"},
 	},
 	"model": {
 		"show | check | compare [options]",

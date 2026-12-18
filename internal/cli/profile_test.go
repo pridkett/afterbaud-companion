@@ -83,7 +83,7 @@ func TestBoardProfiles(t *testing.T) {
 	t.Setenv("BOARD_TWO", "first-key")
 	first, second := boardFixture(t, "north"), boardFixture(t, "south")
 	var out bytes.Buffer
-	if err := setup(ctx, nil, strings.NewReader(first.url+"\n\nexultimate\n"), &out); err != nil {
+	if err := setup(ctx, nil, strings.NewReader(first.url+"\n\nexultimate\n\n"), &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "CHOOSE GAMES") {
@@ -217,7 +217,7 @@ func TestPasteAndPickGames(t *testing.T) {
 			t.Fatal("left a key behind")
 		}
 	}
-	if err := start("first-key\n99\n1, 2\n"); err != nil {
+	if err := start("first-key\n99\n1, 2\n\n"); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"localhost:8080/mcp", "Paste player key (hidden)", "1.   exultimate", "2.   pit", "scan --profile home"} {
@@ -253,5 +253,75 @@ func TestPasteAndPickGames(t *testing.T) {
 	}
 	if key, err := config.PlayerKey("home", f.url); err != nil || key != "first-key" {
 		t.Fatal("replaced saved key")
+	}
+}
+
+func TestInitHintsModel(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for _, name := range []string{"COMPANION_CONFIG", "AFTERBAUD_MCP_URL", "AFTERBAUD_MCP_TOKEN", "COMPANION_MODEL_URL", "COMPANION_MODEL", "COMPANION_MODEL_KEY", "COMPANION_MODELS"} {
+		t.Setenv(name, "")
+	}
+	f := boardFixture(t, "north")
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Header.Get("Authorization") != "Bearer model-secret" {
+			t.Error("incorrect model key")
+		}
+		io.WriteString(w, `{"choices":[{"message":{"content":"East."}}]}`)
+	}))
+	defer server.Close()
+
+	start := func(input string) string {
+		t.Helper()
+		var out bytes.Buffer
+		if err := setup(t.Context(), []string{"--profile", "home"}, strings.NewReader(input), &out); err != nil {
+			t.Fatal(err)
+		}
+		for _, secret := range []string{"first-key", "model-secret"} {
+			if strings.Contains(out.String(), secret) {
+				t.Fatal("setup exposed a credential")
+			}
+		}
+		return out.String()
+	}
+	got := start(f.url + "\nfirst-key\n1\n9\n4\nhttp://remote.example\n" + server.URL + "\nbad id\nsmall\nfirst-key\nmodel-secret\n")
+	for _, want := range []string{"LLM FOR GAME HINTS", "Ollama", "LM Studio", "OpenAI", "Choose 1 through 4", "HTTPS", "without spaces", "separate model API key", "model check"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	path, _ := config.Path()
+	if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0600 {
+		t.Fatal("settings must be private")
+	}
+	before, err := os.ReadFile(path)
+	if err != nil || bytes.Contains(before, []byte("first-key")) {
+		t.Fatal("unexpected player key in model config")
+	}
+	if calls.Load() != 0 {
+		t.Fatal("init sent a model request")
+	}
+	if err := run(t.Context(), []string{"model", "check"}); err != nil || calls.Load() != 1 {
+		t.Fatal("saved model failed check", err)
+	}
+	if !strings.Contains(start("\n"), "Keep current settings") {
+		t.Fatal("missing keep option")
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(before, after) {
+		t.Fatal("changed saved settings on Enter")
+	}
+	if !strings.Contains(start("3\ngpt-4o-mini\n\nmodel-secret\n"), "needs an API key") {
+		t.Fatal("missing OpenAI key accepted")
+	}
+	start("1\nllama3.2:3b\n\n")
+	cfg, err := config.Load()
+	if err != nil || cfg.ModelName != "llama3.2:3b" || cfg.ModelURL != "http://localhost:11434/v1/chat/completions" || cfg.ModelKey.Ref() != "" {
+		t.Fatal("wrong local model or old key retained")
+	}
+	t.Setenv("COMPANION_MODELS", "named.json")
+	if !strings.Contains(start(""), "COMPANION_MODELS") || f.permissions.Load() != 1 || calls.Load() != 1 {
+		t.Fatal("unexpected setup or network request on rerun")
 	}
 }

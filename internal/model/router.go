@@ -76,14 +76,34 @@ var (
 	ErrBudget   = errors.New("model call budget exhausted")
 )
 
+// ValidateProvider checks the endpoint, API and authentication without a request.
+func (p Profile) ValidateProvider() error {
+	if err := profile.ValidateEndpoint(p.Endpoint); err != nil {
+		return err
+	}
+	u, _ := url.Parse(p.Endpoint)
+	switch strings.ToLower(u.Hostname()) {
+	case "api.anthropic.com":
+		if p.API == "responses" || p.KeyRef == "" {
+			return errors.New("Anthropic requires chat or messages and a dedicated model credential")
+		}
+	case "api.openai.com":
+		if p.API == "messages" || p.KeyRef == "" {
+			return errors.New("OpenAI requires chat or responses and a dedicated model credential")
+		}
+	}
+	return nil
+}
+
+func ValidID(id string) bool {
+	return id != "" && strings.IndexFunc(id, unicode.IsSpace) < 0 && printable(id)
+}
+
 func New(cfg Config) (*Router, error) {
 	profiles := make(map[string]*route)
 	for name, p := range cfg.Profiles {
-		if !namePattern.MatchString(name) || strings.TrimSpace(p.Model) == "" || strings.IndexFunc(p.Model, unicode.IsSpace) >= 0 || !printable(p.Model+p.Endpoint) {
+		if !namePattern.MatchString(name) || !ValidID(p.Model) || !printable(p.Endpoint) {
 			return nil, errors.New("invalid profile name, model ID or endpoint")
-		}
-		if err := profile.ValidateEndpoint(p.Endpoint); err != nil {
-			return nil, err
 		}
 		if p.KeyRef != "" && p.KeyRef != config.ModelRef && !keyPattern.MatchString(p.KeyRef) {
 			return nil, errors.New("use config:model, env:COMPANION_MODEL_KEY or a named COMPANION_MODEL_KEY_* credential")
@@ -94,16 +114,8 @@ func New(cfg Config) (*Router, error) {
 		if p.API != "chat" && p.API != "messages" && p.API != "responses" {
 			return nil, errors.New("use model api chat, messages or responses")
 		}
-		u, _ := url.Parse(p.Endpoint)
-		switch strings.ToLower(u.Hostname()) {
-		case "api.anthropic.com":
-			if p.API == "responses" || p.KeyRef == "" {
-				return nil, errors.New("Anthropic requires chat or messages and a dedicated model credential")
-			}
-		case "api.openai.com":
-			if p.API == "messages" || p.KeyRef == "" {
-				return nil, errors.New("OpenAI requires chat or responses and a dedicated model credential")
-			}
+		if err := p.ValidateProvider(); err != nil {
+			return nil, err
 		}
 		if price := p.Price; price != nil && (price.Input == nil || price.Output == nil || *price.Input < 0 || *price.Output < 0) {
 			return nil, errors.New("usd_per_million requires nonnegative input and output rates")

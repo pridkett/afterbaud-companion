@@ -120,7 +120,7 @@ func (d display) line(label, body string, indent int, shell bool) {
 // full row, and narrow terminals retain the original wrapping summaries.
 var indexLabels = map[string]string{
 	"version": "Build information", "demo": "Offline dashboard", "dashboard": "Attach to player service", "config": "Local settings", "scan": "Check game access",
-	"init": "Save a player profile", "model": "Check a model route",
+	"init": "Set up board and LLM", "model": "Check a model route",
 	"feedback": "Build SysOp feedback", "night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
 	"status": "Check helper state", "pause": "Suspend the helper", "resume": "Reconnect the helper", "stop": "End the helper",
 	"notebook": "Player notes and goals", "journal": "Check pending actions", "report": "Review a game report", "outbox": "Verify report delivery",
@@ -278,10 +278,11 @@ func (d display) start() {
 	d.line("", "companion init --profile home", 2, true)
 	d.line("", "Press Enter for localhost or type your board URL. In Afterbaud press P, then 5, then A to create a player key. Paste it at the hidden prompt and pick games by number.", 2, false)
 	d.line("", "companion scan --profile home", 2, true)
-	d.heading("2   Set up a hints model")
-	d.line("", "companion config path", 2, true)
-	d.line("", "If the file is missing, run companion config init. Edit the model section to set url, name and an optional key.", 2, false)
+	d.heading("2   Check your hints model")
+	d.line("", "At the LLM menu, choose a provider, enter a model ID and paste an API key if needed. Press Enter to skip. Run init again with the same profile to return to this menu.", 2, false)
 	d.line("", "companion model show", 2, true)
+	d.line("", "To test with one fictional question that may incur a charge, run", 2, false)
+	d.line("", "companion model check", 2, true)
 	d.heading("3   Invite your helper")
 	d.line("", "companion run -profile home -name Laptop", 2, true)
 	d.line("", "Leave the process running and invite Laptop in the game. Use companion help listen for older boards.", 2, false)

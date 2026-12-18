@@ -115,15 +115,15 @@ func readPrivate(path string) ([]byte, error) {
 
 type settings struct {
 	Board struct {
-		URL       string `toml:"url"`
-		Token     string `toml:"token"`
-		TokenFile string `toml:"token_file"`
+		URL       string `toml:"url,omitempty"`
+		Token     string `toml:"token,omitempty"`
+		TokenFile string `toml:"token_file,omitempty"`
 	} `toml:"board"`
 	Model struct {
-		URL     string `toml:"url"`
-		Name    string `toml:"name"`
-		Key     string `toml:"key"`
-		KeyFile string `toml:"key_file"`
+		URL     string `toml:"url,omitempty"`
+		Name    string `toml:"name,omitempty"`
+		Key     string `toml:"key,omitempty"`
+		KeyFile string `toml:"key_file,omitempty"`
 	} `toml:"model"`
 }
 
@@ -149,6 +149,26 @@ func readSettings(path string) (settings, error) {
 		return s, fmt.Errorf("unknown setting in %s (use board.url, board.token, board.token_file, model.url, model.name, model.key or model.key_file)", path)
 	}
 	return s, nil
+}
+
+// SaveModel replaces the shared hints model without copying environment
+// overrides or carrying a credential over to a different provider.
+func SaveModel(endpoint, name, key string) (string, error) {
+	path, err := Path()
+	if err != nil {
+		return "", err
+	}
+	s, err := readSettings(path)
+	if err != nil {
+		return "", err
+	}
+	s.Model.URL, s.Model.Name = endpoint, name
+	s.Model.Key, s.Model.KeyFile = key, ""
+	data, err := toml.Marshal(s)
+	if err != nil {
+		return "", errors.New("cannot encode model settings")
+	}
+	return path, writePrivate(path, string(data), true)
 }
 
 // Pasted keys use the same private TOML format as config init. Give each
