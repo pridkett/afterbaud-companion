@@ -106,7 +106,7 @@ func TestNoFallback(t *testing.T) {
 	t.Setenv("COMPANION_MODELS", "")
 	t.Setenv("COMPANION_MODEL_KEY", "")
 	r, err := Load("")
-	if err != nil || r.Remaining(Hints) != 10 || r.Check(t.Context(), Planning) == nil {
+	if err != nil || r.Remaining(Hints) != -1 || r.Check(t.Context(), Planning) == nil {
 		t.Fatal("wrong legacy routes")
 	}
 	if _, err := Load(filepath.Join(t.TempDir(), "missing")); err == nil {
@@ -251,5 +251,25 @@ func TestHintsSelection(t *testing.T) {
 	r.routes[Hints].reserve()
 	if !r.SelectHints("local") || r.Remaining(Hints) != 1 || r.SelectHints("other") {
 		t.Fatal("switch reset budgets")
+	}
+}
+
+func TestDefaultHintsHaveNoCallLimit(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("COMPANION_CONFIG", "")
+	t.Setenv("COMPANION_MODELS", "")
+	t.Setenv("COMPANION_MODEL_URL", "http://localhost:1234")
+	t.Setenv("COMPANION_MODEL", "fixture")
+	r, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 12 {
+		if err := r.routes[Hints].reserve(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r.Remaining(Hints) != -1 {
+		t.Fatal("default hints capped")
 	}
 }

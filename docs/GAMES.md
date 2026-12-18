@@ -21,14 +21,21 @@ with `companion stop -profile home` before starting the separate listener.
 | [The PIT!](PLAY.md) · `thepit` | **?** in town or a monster fight | Fight a practice bout and deposit pocket gold. Registration and paid healing require permission. |
 | [LORD](LORD.md) · `lord-native` | **!** when offered in town, the forest or the inn (ANSI or Kitty) | Search the forest once with an existing warrior. |
 | [Usurper](USURPER.md) · `usurper-go` | **/** on Main Street | Attempt one solo encounter. Optional creation fixes race and class. |
-| [Barren Realms Elite](BRE.md) · `bre-native` | **!** when offered on the Play Game menu (ANSI or Kitty) | Manage one year including upkeep. Buying a region needs approval. |
+| [Barren Realms Elite](BRE.md) · `bre-native` | **!** when offered on the realm menu, in Operations or in Spending (ANSI or Kitty) | Manage one year including upkeep. Buying a region needs approval. |
 | [Solar Realms Elite](SRE.md) · `sre` | **!** in the Galaxy Menu or Government Spending | Review one empire. A credit cap can authorize one food planet at a saved spending step. |
 | [Trade Wars](TRADEWARS.md) · `tradewars-go` | **!** at the ship prompt | Check a route or attempt a bounded trade with explicit limits. |
 | [The Realms](REALMS.md) · `the-realms` | **!** in the graphical adventure hub | Move an existing ruler's company one eligible hex. |
 | [Kitty Planets](PLANETS.md) · `kitty-planets` | Start `companion listen -profile home -game kitty-planets -limit 5` and use **/ask** in the door. | Review the captain's report or explicitly draft one ship hold. The player submits. |
 
-For other doors, use **A** on a compatible board's Door games menu
-and name the game in your question. This sends your words alone.
+On the default graphical board, **O → B** opens BRE and **O → L** opens LORD.
+Press **!**, choose the helper number, type a question and press **Enter**.
+**O → 1 → A** opens the separate catalog question screen. **O → A** opens Agent Activity.
+
+BRE and LORD supply live counters in-game. From the catalog, Companion
+reads your last saved counters with the game's read-only `companion_stats`
+tool. Direct questions like “How much money do I have?” or “How many XP
+do I have?” use no model calls. Strategy questions may send the counters
+to your configured hints model. No second player console is opened.
 An unknown worker, an ambiguous contract or a terminal-only game
 cannot receive autonomous game input.
 

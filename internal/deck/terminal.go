@@ -127,6 +127,7 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 		if err != nil {
 			return "", err
 		}
+		keys = strings.NewReplacer("\x1b[A", "\x10", "\x1b[B", "\x0e", "\x1bOA", "\x10", "\x1bOB", "\x0e").Replace(keys)
 		if strings.Contains(keys, "\x1b") {
 			continue
 		}

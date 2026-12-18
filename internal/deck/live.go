@@ -12,6 +12,7 @@ import (
 // Home is present only in the interactive launcher. It contains public
 // labels for the selected profile, never its credentials or board URL.
 type Home struct {
+	LastReply                             func() string
 	Catalog                               []link.Access
 	Profile, Model, Problem, ModelProblem string
 	Games                                 []string
@@ -43,6 +44,7 @@ type Receipt struct {
 type panel struct {
 	width, height int
 	Player
+	game                    int
 	tab, choice, page       int
 	contrast                bool
 	confirm, prompt, notice string
@@ -124,7 +126,19 @@ func (d *panel) key(k byte) (command string, quit bool) {
 				if h.Model == "" {
 					return "setup", true
 				}
-				return "start", true
+				if len(h.Games) == 0 {
+					return "setup", true
+				}
+				return "start:" + h.Games[d.game], true
+			case 16, 14:
+				if d.tab == 0 && len(h.Games) > 0 {
+					step := 1
+					if k == 16 {
+						step = -1
+					}
+					d.game = (d.game + step + len(h.Games)) % len(h.Games)
+				}
+				return "", false
 			case 'i':
 				return "setup", true
 			case 'g':
@@ -242,10 +256,22 @@ func (d panel) frame() frame {
 		d.catalogFrame(w, rows, put)
 		return f
 	}
+	picker := d.Home != nil && d.Home.Profile != "" && d.Home.Problem == "" && !d.Home.Owned && d.Helper.State == "stopped" && d.tab == 0
 	row := func(y, fg int, text string) {
 		n := y - 7
 		if n >= 15 {
 			n += rows - 18
+		} else if picker && n >= 5 {
+			if n <= 10 {
+				n += min(2, (rows-18)/3)
+			} else {
+				n += min(4, rows-18)
+			}
+			if fg == mint && y <= 17 {
+				span := min(54, w-4)
+				f[top+n] = style(dim, bg) + "  " + style(bg, mint) + fmt.Sprintf("%-*s", span, clip(text, span)) + style(dim, bg) + strings.Repeat(" ", w-span-2)
+				return
+			}
 		} else if n >= 5 && d.tab == 0 {
 			n += (n - 4) * (rows - 18) / 11
 		}
@@ -333,7 +359,11 @@ func (d panel) frame() frame {
 		for _, c := range d.Helper.Models {
 			if c.Active {
 				row(15, white, "HINTS MODEL    "+c.Name+" / "+c.Model)
-				row(16, mint, fmt.Sprintf("CALL BUDGET    %d left   /   %s", c.Left, location(c)))
+				if c.Left < 0 {
+					row(16, mint, "MODEL          "+location(c)+"   /   No call limit")
+				} else {
+					row(16, mint, fmt.Sprintf("CALL BUDGET    %d left   /   %s", c.Left, location(c)))
+				}
 			}
 		}
 		for _, job := range d.Jobs {
@@ -349,7 +379,11 @@ func (d panel) frame() frame {
 			c := d.Helper.Models[d.choice]
 			row(13, peach, "NEW ROUTE   "+c.Name)
 			row(15, white, "NEW MODEL   "+c.Model)
-			row(16, mint, fmt.Sprintf("%s   /   %d calls left", location(c), c.Left))
+			if c.Left < 0 {
+				row(16, mint, location(c)+" / No call limit")
+			} else {
+				row(16, mint, fmt.Sprintf("%s   /   %d calls left", location(c), c.Left))
+			}
 			row(18, white, "Future private requests go to this provider.")
 			row(19, white, "Active work is cancelled. A running helper reconnects.")
 			row(21, dim, "Paused and disconnected helpers stay offline.")

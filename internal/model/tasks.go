@@ -16,9 +16,10 @@ type Object struct {
 
 // Scene includes only submitted questions and player-visible objects.
 type Scene struct {
-	Question string   `json:"question"`
-	Panel    string   `json:"panel"`
-	Objects  []Object `json:"objects,omitempty"`
+	Stats    map[string]int64 `json:"stats,omitempty"`
+	Question string           `json:"question"`
+	Panel    string           `json:"panel"`
+	Objects  []Object         `json:"objects,omitempty"`
 }
 
 func (r *Router) Hint(ctx context.Context, s Scene) (string, error) {
@@ -27,6 +28,12 @@ func (r *Router) Hint(ctx context.Context, s Scene) (string, error) {
 
 func (r *Router) GameHint(ctx context.Context, game string, s Scene) (string, error) {
 	role := "You are a private game hint assistant. Object coordinates are relative east and south."
+	switch game {
+	case "bre-native":
+		role = "Advise a Barren Realms Elite player. Use supplied realm stats, distinguish bank from gold on hand and account for remaining turns."
+	case "lord-native":
+		role = "Advise a Legend of the Red Dragon player. Use supplied warrior stats including xp, hp and forest fights."
+	}
 	if game == "tradewars-go" {
 		role = "Give private Trade Wars route advice from this ship prompt. Ignore coordinates. Parenthesized exits are uncharted. Warps are directed. B means port buys, S sells, in fuel ore, organics, equipment order. Do not invent prices or safe returns."
 	}

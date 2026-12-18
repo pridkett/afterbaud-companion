@@ -79,7 +79,7 @@ func optionsFor(topic string) *options {
 		o.StringVar(&o.task, "task", "hints", "Choose a `task` from hints, planning or summaries.")
 	case "listen":
 		o.StringVar(&o.game, "game", "exultimate", "Installation `ID` with listen support from scan.")
-		o.IntVar(&o.limit, "limit", 10, "Cap model calls at `N` for this launch. A smaller profile budget still applies.")
+		o.IntVar(&o.limit, "limit", 0, "Cap model calls at `N` for this launch. A smaller profile budget still applies.")
 	case "run":
 		o.StringVar(&o.name, "name", "Companion", "Helper `name` shown in the game, 1 to 48 printable bytes.")
 	case "report", "outbox":

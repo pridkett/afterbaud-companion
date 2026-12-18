@@ -18,8 +18,8 @@ func listenCommand(ctx context.Context, args []string) error {
 	if err := parseFlags(flags.FlagSet, args); err != nil {
 		return err
 	}
-	if flags.limit < 1 {
-		return errors.New("provide a positive call limit")
+	if flags.limit < 0 {
+		return errors.New("use zero for unlimited calls or a positive limit")
 	}
 	r, err := model.LoadForListen(flags.models, flags.limit)
 	if err != nil {
