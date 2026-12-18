@@ -111,6 +111,7 @@ func playCommand(ctx context.Context, args []string) error {
 		router = router.WithBoardKey(b.UsesKey)
 	}
 	o.Started = func(id string) error { _, err := fmt.Fprintln(os.Stderr, "Visit", id); return err }
+	o.Propose = func(proposal string) error { _, err := fmt.Fprintln(os.Stderr, proposal); return err }
 	r, err := shift.Play(ctx, b, p, o, router)
 	if r.ID != "" {
 		fmt.Println(r)

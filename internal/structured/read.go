@@ -44,7 +44,11 @@ func (p *player) read(ctx context.Context) (State, string) {
 	if problem != "" {
 		return State{}, problem
 	}
-	return p.decode(raw)
+	view, problem := p.decode(raw)
+	if problem == "" {
+		p.result.StateRead = true
+	}
+	return view, problem
 }
 
 func (p *player) decode(raw json.RawMessage) (State, string) {

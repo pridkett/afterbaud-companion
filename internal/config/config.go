@@ -20,7 +20,7 @@ type Defaults struct {
 }
 
 type Credential struct {
-	ref, env, url, value, file, dir string
+	ref, env, url, effectiveURL, value, file, dir string
 }
 
 func Load() (Defaults, error) {
@@ -33,16 +33,18 @@ func Load() (Defaults, error) {
 		return Defaults{}, err
 	}
 	dir := filepath.Dir(path)
+	boardURL := setting("AFTERBAUD_MCP_URL", s.Board.URL)
+	modelURL := setting("COMPANION_MODEL_URL", s.Model.URL)
 	return Defaults{
-		BoardURL:  setting("AFTERBAUD_MCP_URL", s.Board.URL),
-		ModelURL:  setting("COMPANION_MODEL_URL", s.Model.URL),
+		BoardURL:  boardURL,
+		ModelURL:  modelURL,
 		ModelName: setting("COMPANION_MODEL", s.Model.Name),
 		BoardKey: Credential{
-			ref: BoardRef, env: "AFTERBAUD_MCP_TOKEN", url: s.Board.URL,
+			ref: BoardRef, env: "AFTERBAUD_MCP_TOKEN", url: s.Board.URL, effectiveURL: boardURL,
 			value: s.Board.Token, file: s.Board.TokenFile, dir: dir,
 		},
 		ModelKey: Credential{
-			ref: ModelRef, env: "COMPANION_MODEL_KEY", url: s.Model.URL,
+			ref: ModelRef, env: "COMPANION_MODEL_KEY", url: s.Model.URL, effectiveURL: modelURL,
 			value: s.Model.Key, file: s.Model.KeyFile, dir: dir,
 		},
 	}, nil
@@ -69,10 +71,16 @@ func (c Credential) Ref() string {
 
 func (c Credential) Resolve(endpoint string) (string, error) {
 	value := os.Getenv(c.env)
+	// Saved values belong to the TOML URL. A rotated environment key
+	// belongs to the effective URL, even for named profiles.
+	target := c.url
+	if value != "" {
+		target = c.effectiveURL
+	}
+	if target == "" || target != endpoint {
+		return "", fmt.Errorf("%s credential needs a matching configured URL", c.ref)
+	}
 	if value == "" {
-		if c.url != "" && c.url != endpoint {
-			return "", fmt.Errorf("%s credential belongs to a different URL. Set %s for the new endpoint", c.ref, c.env)
-		}
 		value = c.value
 		if c.file != "" {
 			if value != "" {

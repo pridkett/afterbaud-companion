@@ -91,3 +91,41 @@ key = "private-model"`, board.url, model.URL)
 		t.Fatal("accepted board token for model")
 	}
 }
+
+func TestConfiguredEndpointIsolation(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, "settings.toml")
+	t.Setenv("COMPANION_CONFIG", path)
+	t.Setenv("COMPANION_MODEL_URL", "")
+	t.Setenv("AFTERBAUD_MCP_URL", "")
+	t.Setenv("COMPANION_MODEL_KEY", "rotated-model")
+	t.Setenv("AFTERBAUD_MCP_TOKEN", "rotated-board")
+	const settings = `[model]
+url = "https://first.example/api"
+[board]
+url = "https://first.example/mcp"
+`
+	if err := os.WriteFile(path, []byte(settings), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1); w.WriteHeader(http.StatusBadRequest) }))
+	defer other.Close()
+	if key, err := profile.EndpointSecret(t.Context(), config.BoardRef, other.URL); err == nil || key != "" {
+		t.Fatal("saved board received another endpoint's token")
+	}
+	route := filepath.Join(home, "routes.json")
+	data := fmt.Sprintf(`{"profiles":{"other":{"api":"responses","endpoint":%q,"model":"fixture","key_ref":"config:model","timeout":"2s","context_bytes":4096,"max_tokens":100,"call_budget":1}},"tasks":{"hints":"other"}}`, other.URL)
+	if err := os.WriteFile(route, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err := run(t.Context(), []string{"model", "check", "-models", route})
+	if err == nil || !strings.Contains(err.Error(), "URL") || calls.Load() != 0 {
+		t.Fatal("expected URL refusal before network access", err, calls.Load())
+	}
+	t.Setenv("EXPLICIT_TEST_KEY", "chosen")
+	if key, err := profile.EndpointSecret(t.Context(), "env:EXPLICIT_TEST_KEY", other.URL); err != nil || key != "chosen" {
+		t.Fatal("explicit reference", err)
+	}
+}

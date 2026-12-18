@@ -34,8 +34,9 @@ The bridge should use a board-owned local socket or existing protected worker ch
 
 The service registers the selected installation IDs with version 1 and a
 display name. It keeps the returned instance ID, lease and cursor in memory.
-A single sync handles every game, acknowledging the previous batch using
-the returned cursor. It polls every 1.5–2 seconds or sooner for a shorter
+A single sync handles every game, acknowledging only through the selected question.
+Other invitations stay on the board so withdrawal or expiry during a
+slow request prevents a later model call. It polls every 1.5–2 seconds or sooner for a shorter
 renewal interval, new events, status changes or completed inference.
 While out of budget it renews as away at the board's heartbeat interval.
 

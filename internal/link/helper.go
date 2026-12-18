@@ -44,6 +44,7 @@ type update struct {
 }
 
 type question struct {
+	Cursor     string      `json:"cursor"`
 	Task       *proposal   `json:"task,omitempty"`
 	Kind       string      `json:"kind"`
 	Game       string      `json:"game"`
@@ -134,7 +135,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 		_ = b.call(cleanup, leaveTool, ref, &struct{}{})
 	}()
 	router := h.Model.WithBoardKey(b.UsesKey)
-	var pending []question
+	ack := ""
 	var active *job
 	defer func() {
 		if active != nil {
@@ -146,23 +147,18 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 		if u.leaseRef != ref || u.Cursor == "" || u.Renew < 1 || u.Expires <= u.Renew || len(u.Games) == 0 {
 			return errors.New("invalid lease update")
 		}
-		for _, q := range u.Events {
-			if !q.supported() || (q.Task != nil && !b.taskBridge()) || !b.Enabled(q.Game) || !slices.Contains(u.Games, q.Game) ||
-				q.Invite == "" || q.ID == "" || q.Generation == 0 || q.TTL <= 0 || q.TTL > 3600 {
-				continue
-			}
-			if active != nil && active.q.Invite == q.Invite {
-				if q.ID == active.q.ID && q.Generation == active.q.Generation {
-					continue
+		// Leave waiting questions on the board. An invitation can disappear
+		// while another inference runs or its answer is being delivered.
+		busy := active != nil
+		if busy {
+			for _, q := range u.Events {
+				if active.q.Invite == q.Invite && (active.q.ID != q.ID || active.q.Generation != q.Generation) {
+					active.stop()
+					active = nil
+					break
 				}
-				active.stop()
-				active = nil
 			}
-			pending = slices.DeleteFunc(pending, func(old question) bool { return old.Invite == q.Invite })
-			q.deadline = time.Now().Add(time.Duration(q.TTL) * time.Second)
-			pending = append(pending, q)
 		}
-
 		if active != nil {
 			select {
 			case <-active.done:
@@ -189,16 +185,26 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 		// The terminal still needs the lease to collect the last reply.
 		// Stay away when spent, renewing at the board heartbeat interval.
 		spent := active == nil && router.Remaining(model.Hints) == 0
-		if spent {
-			pending = nil
-		}
-		for active == nil && len(pending) > 0 {
-			q := pending[0]
-			pending = pending[1:]
-			if time.Now().Before(q.deadline) {
-				active = startHint(ctx, router, q)
+		if !busy {
+			ack = u.Cursor
+			if !spent {
+				for _, q := range u.Events {
+					if !q.supported() || (q.Task != nil && !b.taskBridge()) || !b.Enabled(q.Game) || !slices.Contains(u.Games, q.Game) ||
+						q.Invite == "" || q.ID == "" || q.Generation == 0 || q.TTL <= 0 || q.TTL > 3600 {
+						continue
+					}
+					if q.Cursor != "" {
+						ack = q.Cursor
+					} else if len(u.Events) > 1 {
+						return errors.New("missing question cursor")
+					}
+					q.deadline = time.Now().Add(time.Duration(q.TTL) * time.Second)
+					active = startHint(ctx, router, q)
+					break
+				}
 			}
 		}
+		u.Events = nil
 		next := "available"
 		if active != nil {
 			next = "thinking"
@@ -207,7 +213,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 		}
 		// Acknowledge new events and advertise a state change immediately.
 		// Otherwise short polls renew independently of the inference goroutine.
-		if next == state && len(u.Events) == 0 {
+		if next == state {
 			var ready <-chan struct{}
 			if active != nil {
 				ready = active.done
@@ -228,7 +234,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 			leaseRef
 			Status string `json:"status"`
 			Cursor string `json:"cursor"`
-		}{ref, state, u.Cursor}
+		}{ref, state, ack}
 		u = update{}
 		if err := b.callHelper(ctx, syncTool, request, &u); err != nil {
 			return err

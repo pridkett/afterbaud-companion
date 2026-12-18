@@ -34,6 +34,9 @@ func (*fixture) RefreshGrant(context.Context, string) (bool, bool, error) { retu
 func (b *fixture) Presence(context.Context, string) (link.Seats, error) {
 	return link.Seats{Console: b.seat}, nil
 }
+func (*fixture) CheckIn(context.Context, string) (link.History, error) {
+	return link.History{Day: "2026-12-17"}, nil
+}
 func (*fixture) BoardDay(context.Context, string) (string, error) { return "2026-12-17", nil }
 func (b *fixture) Activity(context.Context, string, string) (link.Activity, error) {
 	return link.Activity{Day: "2026-12-17", Played: !b.blocked}, nil
