@@ -20,11 +20,14 @@ const (
 
 // Require each safety control explicitly, even when a worker accepts
 // arbitrary extra fields. Check the exit tool before acquiring a seat.
-func (p *player) supported(existing bool) bool {
+func (p *player) supported(existing, registerOnly bool) bool {
 	fields := map[string]map[string]string{
 		openTool:  {"new_only": "boolean"},
 		inputTool: {"session": "string", "keys": "string", "step": "integer", "expect_prompt": "string"},
 		closeTool: {"session": "string"},
+	}
+	if registerOnly {
+		fields[openTool]["register_only"] = "boolean"
 	}
 	if existing {
 		fields[openTool]["existing_only"] = "boolean"

@@ -28,8 +28,11 @@ type Board interface {
 }
 
 type Options struct {
-	Game, Character                           string
+	Trade                                     TradeOptions
+	Game, Character, Galaxy                   string
+	FoodPlanetCredits                         int
 	Create, Resume, Heal, File, Deterministic bool
+	BuyRegion                                 bool
 	Started                                   func(id string)
 	CallMicros, SpendMicros                   int64
 	Calls, Turns, RetreatHP                   int
@@ -50,6 +53,27 @@ func register(id string, a adapter) {
 func (o Options) Validate() error {
 	if (games[o.Game] == nil && jobs[o.Game] == nil) || strings.TrimSpace(o.Character) == "" {
 		return errors.New("choose a supported -game and exact -character")
+	}
+	if o.Game == "tradewars-go" {
+		if err := o.validateTrade(); err != nil {
+			return err
+		}
+	} else if o.Trade.Enabled {
+		return errors.New("-trade requires -game tradewars-go")
+	}
+	if o.Game == "sre" {
+		if strings.TrimSpace(o.Galaxy) == "" || strings.TrimSpace(o.Galaxy) != o.Galaxy || o.Create || o.Heal || o.FoodPlanetCredits < 0 {
+			return errors.New("SRE requires an exact -galaxy and an existing empire, without -create or -heal, and a nonnegative credit cap")
+		}
+	} else if o.Galaxy != "" || o.FoodPlanetCredits != 0 {
+		return errors.New("use -galaxy and -food-planet-credits only with sre")
+	}
+	if o.Game == breID {
+		if o.Create || o.Heal || o.Resume && o.BuyRegion {
+			return errors.New("use an existing BRE realm and authorize purchases only for a fresh year")
+		}
+	} else if o.BuyRegion {
+		return errors.New("-buy-region requires native BRE")
 	}
 	if o.Create && o.Resume {
 		return errors.New("use -resume only for an existing fighter, without -create")
@@ -129,7 +153,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	}
 	ctx, cancel := context.WithTimeout(ctx, o.Duration)
 	defer cancel()
-	t := policy.Target{Board: board, Account: account, Game: o.Game, Character: o.Character}
+	t := policy.Target{Board: board, Account: account, Game: o.Game, Character: CharacterKey(o.Galaxy, o.Character)}
 	log, err := journal.Open(t)
 	if err != nil {
 		return empty, err
@@ -143,7 +167,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if o.Create {
 		allowed |= policy.Register
 	}
-	if o.Heal {
+	if o.Heal || o.Trade.Enabled || o.BuyRegion || o.FoodPlanetCredits > 0 {
 		allowed |= policy.Purchase
 	}
 	if !o.Deterministic {
@@ -168,11 +192,12 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if err != nil {
 		return empty, err
 	}
-	s.book, err = notebook.Open(p, o.Game, o.Character)
+	s.book, err = notebook.Open(p, o.Game, t.Character)
 	if err != nil {
 		return empty, err
 	}
-	if _, err = s.book.Prepare(); err != nil {
+	previous, err := s.book.Prepare()
+	if err != nil {
 		return empty, err
 	}
 
@@ -183,15 +208,21 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	c := s.play(ctx, log)
 	s.result.Console = c
 	if c.Reason != console.Completed || c.Pending || !c.Closed {
+		if o.Game == "sre" && s.result.Status == "finished" {
+			s.result.Recap = "Visit unconfirmed. Check saved spending before retrying."
+		}
 		if c.Steps > 0 {
 			s.result.Status = "paused"
 		}
 		s.result.Recap = strings.TrimSpace(s.result.Recap + " " + c.Reason)
 	}
-	if s.result.Status != "finished" {
+	if s.result.Status != "finished" && s.next == "" {
 		s.next = "Review the game and journal before authorizing another job."
 	}
-	notes := notebook.Update{Recap: s.result.Recap, Goals: s.next}
+	notes := notebook.Update{Recap: s.result.Recap}
+	if previous.Goals == "" {
+		notes.Goals = s.next
+	}
 	if c.Pending {
 		notes.Issue = "Unresolved action. Check the journal and seat before further play."
 	}
