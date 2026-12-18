@@ -38,8 +38,10 @@ func optionsFor(topic string) *options {
 	}
 	switch cmd {
 	case "feedback":
-		if action == "fetch" {
+		if action == "fetch" || action == "build" {
 			o.StringVar(&o.root, "root", "", "Absolute private SysOp `directory` for one board. Required.")
+		}
+		if action == "fetch" {
 			o.StringVar(&o.day, "day", "", "Refresh a single `date` (YYYY-MM-DD) within 30 board dates.")
 		}
 	case "night":

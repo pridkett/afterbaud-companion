@@ -17,7 +17,7 @@ var groups = []struct {
 }
 
 var children = map[string][]string{
-	"feedback": {"fetch"},
+	"feedback": {"fetch", "build"},
 	"night":    {"preview", "once", "watch", "status", "pause", "resume", "skip"},
 	"config":   {"init", "path"},
 	"model":    {"show", "check"},
@@ -28,9 +28,14 @@ var children = map[string][]string{
 
 var pages = map[string]page{
 	"feedback": {
-		"fetch [options]",
+		"ACTION [options]",
 		"Collect cross-player activity in a separate SysOp process. Keep raw reports private and untrusted. Never run with the player environment.",
-		[]string{"help feedback fetch"},
+		[]string{"help feedback fetch", "help feedback build"},
+	},
+	"feedback build": {
+		"-root DIR",
+		"Build private daily Markdown from the latest SysOp snapshot offline. Review unclassified feedback privately before the next fetch.",
+		[]string{"feedback build -root /srv/feedback"},
 	},
 	"feedback fetch": {
 		"-root DIR [-day YYYY-MM-DD]",

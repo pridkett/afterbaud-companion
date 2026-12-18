@@ -10,15 +10,25 @@ import (
 )
 
 func init() {
-	register("feedback", "Collect board activity in a separate SysOp process", manageFeedback)
+	register("feedback", "Collect SysOp activity and build daily feedback", manageFeedback)
 }
 
 func manageFeedback(ctx context.Context, args []string) error {
-	if len(args) == 0 || args[0] != "fetch" {
-		return errors.New("choose feedback fetch")
+	if len(args) == 0 || (args[0] != "fetch" && args[0] != "build") {
+		return errors.New("choose feedback fetch or feedback build")
 	}
-	flags := optionsFor("feedback fetch")
+	flags := optionsFor("feedback " + args[0])
 	if err := parseFlags(flags.FlagSet, args[1:]); err != nil {
+		return err
+	}
+	if args[0] == "build" {
+		written, err := feedback.Build(flags.root)
+		for _, name := range written {
+			fmt.Fprintln(output(ctx), "Wrote", name)
+		}
+		if err == nil && len(written) == 0 {
+			fmt.Fprintln(output(ctx), "No daily files due.")
+		}
 		return err
 	}
 	b, err := feedback.Fetch(ctx, flags.root, flags.day)

@@ -9,6 +9,7 @@ doors=${DOORGAMES_DIR:-$(dirname "$here")}
 board=$(CDPATH='' cd -- "$board" && pwd)
 export GOWORK=off CGO_ENABLED=0
 case "${1:-}" in
+    feedback) tests='^TestCompanionFeedback$' ;;
     bre) tests='^TestBREYear' ;;
     shift) tests='^TestAutonomousShift' ;;
     outbox) tests='^TestOutbox' ;;
@@ -29,7 +30,7 @@ case "${1:-}" in
             export EXULTIMATE_TEST_SI
         fi
         ;;
-    *) echo 'usage: ./scripts/pairing.sh [outbox|shift|bre|usurper|measure]' >&2; exit 1 ;;
+    *) echo 'usage: ./scripts/pairing.sh [outbox|shift|bre|usurper|measure|feedback]' >&2; exit 1 ;;
 esac
 unset COMPANION_CONFIG AFTERBAUD_MCP_TOKEN AFTERBAUD_MCP_URL COMPANION_MODEL COMPANION_MODEL_KEY COMPANION_MODEL_URL COMPANION_MODELS
 # Keep Unix worker socket paths short, including on macOS.
@@ -52,7 +53,7 @@ PYTHON
 elif [ "${1:-}" = usurper ]; then
     usurper=${USURPER_DIR:-$doors/usurper}
     (cd "$usurper" && go build -o "$root/usurper-go" ./cmd/usurper)
-elif [ "${1:-}" != measure ]; then
+elif [ "${1:-}" != measure ] && [ "${1:-}" != feedback ]; then
     pit=${THEPIT_DIR:-$doors/thepit}
     (cd "$pit" && go build -o "$root/thepit" ./cmd/thepit)
     if [ "${1:-}" = shift ]; then ln -s thepit "$root/summit"; fi
