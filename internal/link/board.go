@@ -52,11 +52,15 @@ func client(endpoint, key string) (*http.Client, error) {
 }
 
 func Connect(ctx context.Context, endpoint, key string) (*Board, error) {
-	return connect(ctx, endpoint, key, nil)
+	return connect(ctx, endpoint, key, nil, nil)
 }
 
 // ConnectProfile verifies identity before any game can be selected.
 func ConnectProfile(ctx context.Context, p profile.Profile) (*Board, error) {
+	return connectProfile(ctx, p, nil)
+}
+
+func connectProfile(ctx context.Context, p profile.Profile, retry *retryGate) (*Board, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
@@ -64,16 +68,19 @@ func ConnectProfile(ctx context.Context, p profile.Profile) (*Board, error) {
 	if err != nil {
 		return nil, err
 	}
-	return connect(ctx, p.Endpoint, key, &p)
+	return connect(ctx, p.Endpoint, key, &p, retry)
 }
 
-func connect(ctx context.Context, endpoint, key string, p *profile.Profile) (*Board, error) {
+func connect(ctx context.Context, endpoint, key string, p *profile.Profile, retry *retryGate) (*Board, error) {
 	if strings.TrimSpace(key) == "" {
 		return nil, errors.New("set AFTERBAUD_MCP_TOKEN")
 	}
 	hc, err := client(endpoint, key)
 	if err != nil {
 		return nil, err
+	}
+	if retry != nil {
+		hc.Transport = limitedTransport{hc.Transport, retry}
 	}
 	c := mcp.NewClient(&mcp.Implementation{Name: "afterbaud-companion", Version: "0.1.0-preview"}, nil)
 	s, err := c.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: endpoint, HTTPClient: hc, DisableStandaloneSSE: true}, nil)
@@ -113,6 +120,7 @@ func (b *Board) Enabled(id string) bool {
 }
 
 var ErrIdentity = errors.New("board or account mismatch. Check your profile and player key")
+var errDeclined = errors.New("board declined request. Check grants and in-game consent")
 var ErrOperator = errors.New("SysOp or admin key refused. Use a dedicated player credential")
 
 func (b *Board) discover(ctx context.Context, expected *profile.Profile, key string) error {
@@ -192,7 +200,7 @@ func (b *Board) call(ctx context.Context, name string, in, out any) error {
 		return errors.New("board call failed or timed out")
 	}
 	if result.IsError {
-		return errors.New("board declined request. Check grants and in-game consent")
+		return errDeclined
 	}
 	data, err := json.Marshal(result.StructuredContent)
 	if err != nil || string(data) == "null" || json.Unmarshal(data, out) != nil {
