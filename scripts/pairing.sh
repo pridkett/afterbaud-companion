@@ -12,6 +12,10 @@ case "${1:-}" in
     bre) tests='^TestBREYear' ;;
     shift) tests='^TestAutonomousShift' ;;
     outbox) tests='^TestOutbox' ;;
+    usurper)
+        tests='^TestUsurper'
+        command -v agentterm >/dev/null || { echo 'Install AgentTerm on PATH.' >&2; exit 1; }
+        ;;
     '')
         tests='^Test(PrivatePairing|Outbox)'
         command -v agentterm >/dev/null || { echo 'Install AgentTerm on PATH.' >&2; exit 1; }
@@ -19,7 +23,7 @@ case "${1:-}" in
         EXULTIMATE_DATA=$(CDPATH='' cd -- "$data" && pwd)
         export EXULTIMATE_DATA
         ;;
-    *) echo 'usage: ./scripts/pairing.sh [outbox|shift|bre]' >&2; exit 1 ;;
+    *) echo 'usage: ./scripts/pairing.sh [outbox|shift|bre|usurper]' >&2; exit 1 ;;
 esac
 unset COMPANION_CONFIG AFTERBAUD_MCP_TOKEN AFTERBAUD_MCP_URL COMPANION_MODEL COMPANION_MODEL_KEY COMPANION_MODEL_URL COMPANION_MODELS
 # Keep Unix worker socket paths short, including on macOS.
@@ -39,6 +43,9 @@ PYTHON
     (cd "$bre" && go build -o "$root/bre-native" ./cmd/bre &&
         go test -overlay="$root/seed.json" -c -o "$root/seed" ./cmd/bre)
     export BRE_FIXTURE_DATA="$bre/internal/data/testdata/played/GAME.DAT"
+elif [ "${1:-}" = usurper ]; then
+    usurper=${USURPER_DIR:-$doors/usurper}
+    (cd "$usurper" && go build -o "$root/usurper-go" ./cmd/usurper)
 else
     pit=${THEPIT_DIR:-$doors/thepit}
     (cd "$pit" && go build -o "$root/thepit" ./cmd/thepit)

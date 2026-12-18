@@ -179,7 +179,8 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if err != nil {
 		return empty, err
 	}
-	if _, err = s.book.Prepare(); err != nil {
+	previous, err := s.book.Prepare()
+	if err != nil {
 		return empty, err
 	}
 
@@ -202,7 +203,10 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if s.result.Status != "finished" {
 		s.next = "Review the game and journal before authorizing another job."
 	}
-	notes := notebook.Update{Recap: s.result.Recap, Goals: s.next}
+	notes := notebook.Update{Recap: s.result.Recap}
+	if previous.Goals == "" {
+		notes.Goals = s.next
+	}
 	if c.Pending {
 		notes.Issue = "Unresolved action. Check the journal and seat before further play."
 	}

@@ -42,6 +42,9 @@ type Options struct {
 	Open     policy.Operation
 	MaxSteps int
 	Decide   func(context.Context, Frame) Decision
+	// Completed may confirm an expected terminal receipt, such as a fatal
+	// combat round. It can never supply another key.
+	Completed func(Frame) bool
 }
 
 // Decision answers exactly one recognized prompt. Stop closes the session.
@@ -142,7 +145,7 @@ func (p *player) play(ctx context.Context, opts Options) string {
 			return Unexpected
 		}
 		if f.Done {
-			if f.Reason == "quit" && p.result.Steps > 0 {
+			if p.result.Steps > 0 && (f.Reason == "quit" || opts.Completed != nil && opts.Completed(f)) {
 				return Completed
 			}
 			return GameEnded

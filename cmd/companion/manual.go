@@ -27,8 +27,11 @@ var children = map[string][]string{
 var pages = map[string]page{
 	"play": {
 		"-game ID -character NAME [options]",
-		"Play one economic year in bre-native with an existing realm. Use -buy-region only for a new year. Use -resume to finish saved spending without another purchase. Or play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags.",
-		[]string{"play -profile home -game thepit -character Traveller -deterministic", "play -profile home -game bre-native -character Example -deterministic -buy-region"},
+		"In bre-native, play one economic year with an existing realm. Use -buy-region only for a new year or -resume to finish spending without purchasing. Use your exact character name to play one PIT! trainee bout, LORD forest search or Usurper solo dungeon encounter. Defeat can cost gold. The PIT! deposits pocket gold when possible and counts retreat as a loss. Usurper retreat can fail and cost HP. With -create, Usurper registers a female Troll Barbarian if needed. Register in LORD yourself. Choose -deterministic or supply a planning route and -call-micros. Use -file for report delivery.",
+		[]string{"play -profile home -game bre-native -character Example -deterministic -buy-region",
+			"play -profile home -game thepit -character Traveller -deterministic",
+			"play -profile home -game lord-native -character Traveller -deterministic",
+			"play -profile home -game usurper-go -character Traveller -deterministic"},
 	},
 	"demo": {
 		"[-kitty]",
