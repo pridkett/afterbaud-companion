@@ -121,7 +121,7 @@ func (d display) overview() {
 	d.line("", "companion [--color=auto|always|never] COMMAND [options]", 2, false)
 	d.line("", "companion help COMMAND [ACTION] or companion COMMAND --help", 2, false)
 	for _, group := range groups {
-		d.heading(group.title)
+		fmt.Fprintln(d, d.paint("1;35", strings.ToUpper(group.title)))
 		for _, name := range group.names {
 			d.line(name, commands[name].summary, 14, false)
 		}

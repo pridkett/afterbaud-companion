@@ -111,7 +111,7 @@ func dispatch(ctx context.Context, args []string, out display) error {
 		return errors.New("unknown command")
 	}
 	topic, tail := commandTopic(cmd, rest)
-	if (len(tail) > 0 && helpFlag(tail[0])) || (len(rest) == 0 && (cmd == "model" || cmd == "notebook")) {
+	if (len(tail) > 0 && helpFlag(tail[0])) || (len(rest) == 0 && cmd != "config" && len(children[cmd]) > 0) {
 		return out.help(topic)
 	}
 	err := c.run(context.WithValue(ctx, displayKey{}, out), rest)

@@ -13,12 +13,14 @@ var groups = []struct {
 }{
 	{"Get started", []string{"demo", "config", "scan", "init", "model"}},
 	{"Private questions", []string{"run", "listen", "status", "pause", "resume", "stop"}},
-	{"Local notes", []string{"notebook"}},
+	{"Notes and checkouts", []string{"notebook", "journal", "report", "outbox"}},
 }
 
 var children = map[string][]string{
 	"config":   {"init", "path"},
 	"model":    {"show", "check"},
+	"report":   {"preview", "show", "file"},
+	"outbox":   {"day", "review", "send", "reconcile", "retry"},
 	"notebook": {"prepare", "import", "dial", "export"},
 }
 
@@ -122,5 +124,61 @@ var pages = map[string]page{
 		"-game ID -character NAME [options]",
 		"Change one persona score. Supply all three change fields. The notebook records the date, old and new values and reason while preserving the first roll.",
 		[]string{"notebook dial -game pit -character Fir -dial risk -value 3 -reason Caution"},
+	},
+
+	"journal": {
+		"-game ID -character NAME [-profile NAME]",
+		"Review recent receipts offline after the writer exits. A pending action might already have taken effect. Check game activity before continuing. This command never retries or clears pending work.",
+		[]string{"journal -profile home -game pit -character Fir"},
+	},
+	"report": {
+		"preview | show | file [options]",
+		"Prepare a private checkout offline. Use one local ID per visit. Review the JSON before approving it. Only outbox commands can send an approved report to the board.",
+		[]string{"report preview -id visit-01 < visit.json", "report show -id visit-01"},
+	},
+	"report preview": {
+		"-id ID [options] < FILE",
+		"Save one visit from standard input and print a JSON preview. Supply a UTF-8 JSON object up to 4 MiB with game and status (finished, paused or blocked). Include the board day when known. Omit credentials and private transcripts.",
+		[]string{"report preview -id visit-01 -remaining 2 < visit.json"},
+	},
+	"report show": {
+		"-id ID [options]",
+		"Read the original evidence and local approval policy. Check each part and the number pending before approving the visit.",
+		[]string{"report show -id visit-01"},
+	},
+	"report file": {
+		"-id ID [options]",
+		"Authorize every part of the visit for later delivery. This only records local approval, including parts outside the preview allowance. Use outbox send separately to submit.",
+		[]string{"report file -id visit-01"},
+	},
+	"outbox": {
+		"day | review | send | reconcile | retry [options]",
+		"Track delivery of approved checkouts. Read the board day before play. After play, close your seat and review the report. Only send and retry can submit parts to the board.",
+		[]string{"outbox day -game thepit-go", "outbox review -id visit-01"},
+	},
+	"outbox day": {
+		"-game ID [-profile NAME]",
+		"Read the board date for an enabled game. Record this date as the day in your visit JSON.",
+		[]string{"outbox day -game thepit-go"},
+	},
+	"outbox review": {
+		"-id ID [-profile NAME]",
+		"Inspect saved delivery status offline. The JSON shows the board day, confirmed parts, total parts and any hold.",
+		[]string{"outbox review -id visit-01"},
+	},
+	"outbox send": {
+		"-id ID [-profile NAME]",
+		"Submit approved parts to the board. Close your game seat first. The board must confirm the original day and Player write access. If a receipt is missing, use reconcile before considering retry.",
+		[]string{"outbox send -id visit-01"},
+	},
+	"outbox reconcile": {
+		"-id ID [-profile NAME]",
+		"Check board activity for missing receipts without submitting a report. Ambiguous matches stay pending. Review the result before deciding whether to retry.",
+		[]string{"outbox reconcile -id visit-01"},
+	},
+	"outbox retry": {
+		"-id ID [-profile NAME]",
+		"Check again and resend an absent part on the original day. This can also submit remaining approved parts. Wait for outstanding requests to settle and review the evidence to avoid duplicate delivery.",
+		[]string{"outbox retry -id visit-01"},
 	},
 }

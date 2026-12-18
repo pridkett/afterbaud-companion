@@ -1,0 +1,42 @@
+#!/bin/sh
+# Local checks against real sibling checkouts. Test-only transport files
+# enter the board via Go's read-only overlay. They are never installed.
+set -eu
+umask 077
+here=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
+board=${AFTERBAUD_DIR:?Set AFTERBAUD_DIR to your Afterbaud checkout}
+doors=${DOORGAMES_DIR:-$(dirname "$here")}
+board=$(CDPATH='' cd -- "$board" && pwd)
+export GOWORK=off CGO_ENABLED=0
+case "${1:-}" in
+    outbox) tests='^TestOutbox' ;;
+    '')
+        tests='^Test(PrivatePairing|Outbox)'
+        command -v agentterm >/dev/null || { echo 'Install AgentTerm on PATH.' >&2; exit 1; }
+        data=${EXULTIMATE_DATA:?Set EXULTIMATE_DATA to your Black Gate STATIC directory}
+        EXULTIMATE_DATA=$(CDPATH='' cd -- "$data" && pwd)
+        export EXULTIMATE_DATA
+        ;;
+    *) echo 'usage: ./scripts/pairing.sh [outbox]' >&2; exit 1 ;;
+esac
+unset COMPANION_CONFIG AFTERBAUD_MCP_TOKEN AFTERBAUD_MCP_URL COMPANION_MODEL COMPANION_MODEL_KEY COMPANION_MODEL_URL COMPANION_MODELS
+# Keep Unix worker socket paths short, including on macOS.
+root=$(mktemp -d /tmp/ab-test.XXXXXXXX)
+trap 'rm -rf "$root"' EXIT
+export FIXTURE_BIN="$root" TMPDIR="$root"
+(cd "$here" && go build -o "$root/companion" ./cmd/companion)
+pit=${THEPIT_DIR:-$doors/thepit}
+(cd "$pit" && go build -o "$root/thepit" ./cmd/thepit)
+if [ "${1:-}" != outbox ]; then
+    exultimate=${EXULTIMATE_DIR:-$doors/exultimate}
+    (cd "$exultimate" && go build -o "$root/exultimate" ./cmd/exultimate)
+fi
+python3 - "$here" "$board" "$root" <<'PY'
+import json, pathlib, sys
+repo, board, root = map(pathlib.Path, sys.argv[1:])
+files = {str(board / "internal/transport" / ("ab_" + f.name)): str(f)
+         for f in (repo / "testdata/board").glob("*_test.go")}
+(root / "overlay.json").write_text(json.dumps({"Replace": files}))
+PY
+cd "$board"
+go test -timeout 120s -count=1 -v -overlay="$root/overlay.json" ./internal/transport -run "$tests"

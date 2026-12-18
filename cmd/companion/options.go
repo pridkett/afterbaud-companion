@@ -3,6 +3,8 @@ package main
 import (
 	"flag"
 	"strings"
+
+	"afterbaud-companion/internal/report"
 )
 
 // Each invocation and each help page gets a fresh set, so help always uses
@@ -10,8 +12,8 @@ import (
 type options struct {
 	*flag.FlagSet
 	profile, models, task, game, character, out, dial, reason string
-	url, keyRef, games, name                                  string
-	value, limit                                              int
+	url, keyRef, games, name, id                              string
+	value, limit, remaining                                   int
 	kitty, headless, force                                    bool
 }
 
@@ -23,7 +25,7 @@ func optionsFor(topic string) *options {
 		o.StringVar(&o.profile, "profile", "default", "Choose a new profile `name`. Existing profiles are protected.")
 	case "scan", "listen":
 		o.StringVar(&o.profile, "profile", "", "Use profile `name`. Without it, try the default profile, then board settings.")
-	case "run", "status", "pause", "resume", "stop", "notebook":
+	case "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
 		o.StringVar(&o.profile, "profile", "default", "Saved player profile `name`.")
 	}
 	if cmd == "listen" || cmd == "run" || cmd == "model" {
@@ -48,7 +50,16 @@ func optionsFor(topic string) *options {
 		o.IntVar(&o.limit, "limit", 10, "Cap model calls at `N` for this launch. A smaller profile budget still applies.")
 	case "run":
 		o.StringVar(&o.name, "name", "Companion", "Helper `name` shown in the game, 1 to 48 printable bytes.")
-	case "notebook":
+	case "report", "outbox":
+		if action == "day" {
+			o.StringVar(&o.game, "game", "", "Enabled installation `ID`. Required.")
+		} else if cmd == "report" || action != "" {
+			o.StringVar(&o.id, "id", "", "Local visit `ID`. Use the same ID for every step.")
+		}
+		if cmd == "report" {
+			o.IntVar(&o.remaining, "remaining", report.DailyLimit, "Preview up to `N` parts within today's quota. Approval covers the whole visit.")
+		}
+	case "notebook", "journal":
 		o.StringVar(&o.game, "game", "", "Enabled installation `ID` from scan. Required.")
 		o.StringVar(&o.character, "character", "", "Exact in-game `name`. Required.")
 		switch action {
