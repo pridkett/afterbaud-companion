@@ -41,7 +41,7 @@ var validName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$`)
 var validRef = regexp.MustCompile(`^(env:[a-zA-Z_][a-zA-Z0-9_]*|keychain:[a-zA-Z0-9_][a-zA-Z0-9_.-]*)$`)
 
 func ValidateBoardRef(ref string) error {
-	if ref == config.BoardRef {
+	if ref == config.BoardRef || (strings.HasPrefix(ref, "saved:") && validName.MatchString(strings.TrimPrefix(ref, "saved:"))) {
 		return nil
 	}
 	_, name, _ := strings.Cut(ref, ":")
@@ -54,6 +54,9 @@ func ValidateBoardRef(ref string) error {
 // EndpointSecret resolves config references only for their intended URL.
 // Existing explicit environment and keychain references stay independent.
 func EndpointSecret(ctx context.Context, ref, endpoint string) (string, error) {
+	if name, ok := strings.CutPrefix(ref, "saved:"); ok {
+		return config.PlayerKey(name, endpoint)
+	}
 	if ref != config.BoardRef && ref != config.ModelRef {
 		return Secret(ctx, ref)
 	}

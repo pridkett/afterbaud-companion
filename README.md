@@ -69,10 +69,25 @@ Omit `-kitty` for ANSI. Press **1**, **2**, **3** or **Tab** to switch screens, 
 
 Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to the selected game for tips. Keep board administration and inbox access off.
 
-### Save your settings
+### Pair in three steps
 
-Run these once, then edit the template
-to point at your board's unified endpoint.
+```sh
+./bin/companion init --profile home
+```
+
+1. Press Enter for `http://localhost:8080/mcp` or enter your board URL.
+2. Paste the player key at the hidden prompt. If you already configured a
+   key, press Enter to use it.
+3. Choose games by number, such as `1,2`, or type `all`.
+
+Run `./bin/companion scan --profile home` to check access. A pasted key is
+saved after setup in `~/.config/afterbaud-companion/keys/home.toml` (or under
+`XDG_CONFIG_HOME`). The file is plaintext, mode `0600`, and tied to the board
+URL. Change its `token` to rotate the key. Setup leaves `config.toml` alone.
+
+### Configure defaults in a file
+
+If you prefer a shared settings file or want to configure a model, run
 
 ```sh
 ./bin/companion config init

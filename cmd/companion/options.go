@@ -70,7 +70,7 @@ func optionsFor(topic string) *options {
 		o.BoolVar(&o.headless, "headless", false, "Skip prompts. Supply -games and configure a board and key first.")
 		o.StringVar(&o.games, "games", "", "Installation `IDs` from scan, separated by commas.")
 		o.StringVar(&o.url, "url", "", "Board /mcp `URL`. Overrides AFTERBAUD_MCP_URL and board.url.")
-		o.StringVar(&o.keyRef, "key-ref", "", "Credential `reference` such as config:board, env:NAME or keychain:NAME. Never paste a token here.")
+		o.StringVar(&o.keyRef, "key-ref", "", "Skip the paste prompt with a saved `reference` such as config:board, env:NAME or keychain:NAME.")
 	case "model":
 		if action == "compare" {
 			o.BoolVar(&o.live, "live", false, "Send one potentially billable fictional request for each task. Requires -models.")

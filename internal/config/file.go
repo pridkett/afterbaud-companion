@@ -45,16 +45,28 @@ func Path() (string, error) {
 	if file := strings.TrimSpace(os.Getenv("COMPANION_CONFIG")); file != "" {
 		return expandHome(file)
 	}
+	return userPath("config.toml")
+}
+
+func userPath(file string) (string, error) {
 	root := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME"))
 	if !filepath.IsAbs(root) {
 		root = "~/.config"
 	}
-	return expandHome(filepath.Join(root, "afterbaud-companion", "config.toml"))
+	return expandHome(filepath.Join(root, "afterbaud-companion", file))
 }
 
 // Init publishes only a complete template. Never follow a destination
 // symlink or truncate a file another process may have just created.
 func Init(path string, force bool) error {
+	err := writePrivate(path, template, force)
+	if errors.Is(err, os.ErrExist) {
+		return errors.New("configuration already exists. Edit it or use config init --force to replace it")
+	}
+	return err
+}
+
+func writePrivate(path, contents string, force bool) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -64,7 +76,7 @@ func Init(path string, force bool) error {
 		return err
 	}
 	defer os.Remove(f.Name())
-	_, err = f.WriteString(template)
+	_, err = f.WriteString(contents)
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
@@ -76,7 +88,7 @@ func Init(path string, force bool) error {
 	}
 	err = os.Link(f.Name(), path)
 	if errors.Is(err, os.ErrExist) {
-		return errors.New("configuration already exists. Edit it or use config init --force to replace it")
+		return os.ErrExist
 	}
 	return err
 }
@@ -137,4 +149,43 @@ func readSettings(path string) (settings, error) {
 		return s, fmt.Errorf("unknown setting in %s (use board.url, board.token, board.token_file, model.url, model.name, model.key or model.key_file)", path)
 	}
 	return s, nil
+}
+
+// Pasted keys use the same private TOML format as config init. Give each
+// profile its own file so pairing never rewrites a user's shared settings.
+func PlayerKeyPath(name string) (string, error) {
+	if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "." {
+		return "", errors.New("invalid profile name")
+	}
+	return userPath(filepath.Join("keys", name+".toml"))
+}
+
+func SavePlayerKey(name, endpoint, key string) (string, error) {
+	path, err := PlayerKeyPath(name)
+	if err != nil {
+		return "", err
+	}
+	data, err := toml.Marshal(map[string]map[string]string{"board": {"url": endpoint, "token": key}})
+	if err != nil {
+		return "", errors.New("cannot encode player key")
+	}
+	if err := writePrivate(path, string(data), false); err != nil {
+		return "", fmt.Errorf("could not save key at %s. Choose a new profile name or check file permissions: %w", path, err)
+	}
+	return path, nil
+}
+
+func PlayerKey(name, endpoint string) (string, error) {
+	path, err := PlayerKeyPath(name)
+	if err != nil {
+		return "", err
+	}
+	s, err := readSettings(path)
+	if err != nil {
+		return "", err
+	}
+	if s.Board.URL != endpoint || s.Board.Token == "" || strings.ContainsAny(s.Board.Token, "\r\n") {
+		return "", fmt.Errorf("check board.url and board.token in %s", path)
+	}
+	return s.Board.Token, nil
 }
