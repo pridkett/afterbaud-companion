@@ -19,10 +19,14 @@ import (
 // Exercise discovery, structured results, event waits and a concurrent change
 // of mind with the same stateless HTTP transport as the board.
 func TestAdvice(t *testing.T) {
-	for _, scenario := range []string{"reply", "disconnect", "superseded", "read-only", "unsafe", "idle", "lost-receipt"} {
+	for _, scenario := range []string{"reply", "planets", "repeated", "disconnect", "superseded", "read-only", "unsafe", "idle", "lost-receipt"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
 			defer cancel()
+			game, prefix := "exultimate", "game_custom."
+			if scenario == "planets" || scenario == "repeated" {
+				game, prefix = "kitty-planets", "planets_"
+			}
 			var reads, posts, requests, waits atomic.Int32
 			server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 			type obj = map[string]any
@@ -40,12 +44,12 @@ func TestAdvice(t *testing.T) {
 				if scenario == "read-only" {
 					rights = rights[:1]
 				}
-				return obj{"games": []Game{{ID: "exultimate", Prefix: "game_custom.", Rights: rights}}}
+				return obj{"games": []Game{{ID: game, Prefix: prefix, Rights: rights}}}
 			})
 			tool("afterbaud_list_games", func(obj) obj {
-				return obj{"games": []Game{{ID: "exultimate", Prefix: "game_custom."}}}
+				return obj{"games": []Game{{ID: game, Prefix: prefix}}}
 			})
-			tool("game_custom.look", func(obj) obj {
+			tool(prefix+"look", func(obj) obj {
 				n := reads.Add(1)
 				switch n {
 				case 1:
@@ -58,9 +62,12 @@ func TestAdvice(t *testing.T) {
 						return obj{"panel": "world", "revision": "3", "question": "something else", "control": "tips"}
 					}
 				}
+				if scenario == "planets" {
+					n = 3
+				}
 				return obj{"panel": "world", "revision": string(rune('0' + n)), "control": "tips", "question": "Where is the key?", "lines": []string{"SECRET_CHAT"}, "draft": "SECRET_DRAFT", "transcript": "SECRET_TRANSCRIPT", "objects": []obj{{"id": "SECRET_HANDLE", "name": "key", "east": 2}}}
 			})
-			tool("game_custom.wait", func(in obj) obj {
+			tool(prefix+"wait", func(in obj) obj {
 				n := waits.Add(1)
 				if in["since"] != "1" {
 					t.Error("lost wait cursor")
@@ -73,7 +80,7 @@ func TestAdvice(t *testing.T) {
 				}
 				return obj{"revision": "2", "base": "1", "question": "Where is the key?", "panel": "world", "control": "tips"}
 			})
-			tool("game_custom.advise", func(in obj) obj {
+			tool(prefix+"advise", func(in obj) obj {
 				posts.Add(1)
 				if in["expected_revision"] != "3" || in["text"] != "Two tiles east." || in["action_id"] == nil {
 					t.Error("wrong advice or revision")
@@ -95,6 +102,9 @@ func TestAdvice(t *testing.T) {
 				requests.Add(1)
 				b, _ := io.ReadAll(r.Body)
 				s := string(b)
+				if game == "kitty-planets" && !strings.Contains(s, "Kitty Planets strategy") {
+					t.Error("wrong game prompt")
+				}
 				if r.Header.Get("Authorization") != "Bearer MODEL_KEY" || strings.Contains(s, "SECRET") || strings.Contains(s, "BOARD_KEY") || !strings.Contains(s, "Where is the key?") || !strings.Contains(s, "east") || !strings.Contains(s, "model-42") {
 					t.Error("wrong model data")
 				}
@@ -121,9 +131,9 @@ func TestAdvice(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = b.Listen(ctx, router, 1, func(string) {})
-			success := scenario == "reply" || scenario == "idle"
-			if (err == nil) != (success || scenario == "superseded") {
+			err = b.Listen(ctx, game, router, 1, func(string) {})
+			success := scenario == "planets" || scenario == "reply" || scenario == "idle"
+			if (err == nil) != (success || scenario == "superseded" || scenario == "repeated") {
 				t.Fatalf("unexpected outcome %v", err)
 			}
 			if scenario == "read-only" {
@@ -153,5 +163,23 @@ func TestEndpoint(t *testing.T) {
 		if _, err := client(u, ""); err == nil {
 			t.Errorf("accepted %q", u)
 		}
+	}
+}
+
+func TestExplicitGame(t *testing.T) {
+	b := Board{games: []Game{{ID: "kitty-planets", Prefix: "planets_", Rights: []string{"write"}}}, tools: map[string]bool{"planets_look": true, "planets_wait": true, "planets_advise": true}}
+	for _, id := range []string{"exultimate", "unknown"} {
+		if _, err := b.advisor(id); err == nil {
+			t.Fatal("accepted mismatched game", id)
+		}
+	}
+	b.selected = []string{"exultimate"}
+	if _, err := b.advisor("kitty-planets"); err == nil {
+		t.Fatal("profile disabled game")
+	}
+	b.selected = nil
+	delete(b.tools, "planets_wait")
+	if _, err := b.advisor("kitty-planets"); err == nil {
+		t.Fatal("missing wait")
 	}
 }

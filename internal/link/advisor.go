@@ -23,13 +23,13 @@ func (p page) eligible() bool {
 // Listen is a foreground, advice-only loop. Wait results can be deltas.
 // Fetch the full visible page before inference and recheck before posting.
 // A missing seat or ambiguous receipt stops the run, with no automatic replay.
-func (b *Board) Listen(ctx context.Context, m *model.Router, limit int, notice func(string)) error {
+func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit int, notice func(string)) error {
 	limit = min(limit, m.Remaining(model.Hints))
 	if limit < 1 {
 		return model.ErrBudget
 	}
 	m = m.WithBoardKey(b.UsesKey)
-	prefix, err := b.advisor()
+	prefix, err := b.advisor(game)
 	if err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func (b *Board) Listen(ctx context.Context, m *model.Router, limit int, notice f
 	for limit > 0 {
 		if p.eligible() {
 			limit--
-			tip, err := m.Hint(ctx, p.Scene)
+			tip, err := m.GameHint(ctx, game, p.Scene)
 			if err != nil {
 				return err
 			}
@@ -57,7 +57,9 @@ func (b *Board) Listen(ctx context.Context, m *model.Router, limit int, notice f
 			if err != nil {
 				return err
 			}
-			if fresh.eligible() && fresh.Question == p.Question {
+			// Planets issues a new revision even for identical questions.
+			same := game != "kitty-planets" || fresh.Revision == p.Revision
+			if same && fresh.eligible() && fresh.Question == p.Question {
 				id := rand.Text()
 				var receipt struct {
 					ID     string `json:"action_id"`

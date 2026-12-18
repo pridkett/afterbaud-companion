@@ -12,7 +12,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion init` | Guided or headless setup for a named player profile. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
 | `companion model show` or `companion model check` | Inspect a task route offline or send one synthetic request. |
-| `companion listen` | A foreground, tips-only listener for Exultimate. It waits for a submitted question, asks a configured model and delivers the answer privately. |
+| `companion listen` | A foreground, tips-only listener for Exultimate or Kitty Planets. It waits for a submitted question, asks a configured model and delivers the answer privately. |
 
 Night shift, shared actions, model switching in the UI, presence leases, durable memory, report submission and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
 
@@ -29,7 +29,7 @@ Omit `-kitty` for ANSI. Press **1**, **2**, **3** or **Tab** to switch screens, 
 
 ## Try a board
 
-Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to Exultimate for tips. Keep board administration and inbox access off. Load the key privately into `AFTERBAUD_MCP_TOKEN` using your secret manager or a hidden shell prompt. The listener needs the unified endpoint.
+Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to the selected game for tips. Keep board administration and inbox access off. Load the key privately into `AFTERBAUD_MCP_TOKEN` using your secret manager or a hidden shell prompt. The listener needs the unified endpoint.
 
 ```sh
 export AFTERBAUD_MCP_URL='http://127.0.0.1:8080/mcp'
@@ -91,3 +91,20 @@ GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s
 ```
 
 The Go module lives independently of the neighboring door games. All runtime interaction goes through the board and model interfaces. Test terminals with AgentTerm. Keep board tokens, generated notes and game captures out of source control.
+
+### Kitty Planets private questions
+
+Enable `kitty-planets` in your player profile. Use a worker with the
+[private question tools](https://github.com/pridkett/kitty-planets).
+Start the listener with your usual model configuration.
+
+```sh
+./bin/companion listen -game kitty-planets -limit 5
+```
+
+Join a seat under the same board account and type `/ask What can I build?`
+in the door. Press Enter to share that question and summaries of your
+selected owned colony and ship. Other Player keys for the same account
+can also see the open request. Use `/cancelask` to withdraw or `/tip` to
+review the last answer. Changing your draft invalidates pending advice.
+This listener never orders or submits. The default game remains Exultimate.
