@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"afterbaud-companion/internal/model"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -56,12 +58,15 @@ func TestAdvice(t *testing.T) {
 						return obj{"panel": "world", "revision": "3", "question": "something else", "control": "tips"}
 					}
 				}
-				return obj{"panel": "world", "revision": string(rune('0' + n)), "control": "tips", "question": "Where is the key?", "lines": []string{"SECRET_CHAT"}, "objects": []obj{{"id": "SECRET_HANDLE", "name": "key", "east": 2}}}
+				return obj{"panel": "world", "revision": string(rune('0' + n)), "control": "tips", "question": "Where is the key?", "lines": []string{"SECRET_CHAT"}, "draft": "SECRET_DRAFT", "transcript": "SECRET_TRANSCRIPT", "objects": []obj{{"id": "SECRET_HANDLE", "name": "key", "east": 2}}}
 			})
 			tool("game_custom.wait", func(in obj) obj {
 				n := waits.Add(1)
 				if in["since"] != "1" {
 					t.Error("lost wait cursor")
+				}
+				if scenario == "idle" && requests.Load() != 0 {
+					t.Error("model request during idle wait")
 				}
 				if scenario == "idle" && n == 1 {
 					return obj{"revision": "1", "unchanged": true}
@@ -108,7 +113,15 @@ func TestAdvice(t *testing.T) {
 			if rows := b.Catalog(); len(rows) != 1 || !strings.Contains(rows[0], "advice tools") {
 				t.Fatal(rows)
 			}
-			err = b.Listen(ctx, Model{URL: provider.URL, Key: "MODEL_KEY", Name: "model-42"}, 1, func(string) {})
+			t.Setenv("COMPANION_MODELS", "")
+			t.Setenv("COMPANION_MODEL_URL", provider.URL)
+			t.Setenv("COMPANION_MODEL_KEY", "MODEL_KEY")
+			t.Setenv("COMPANION_MODEL", "model-42")
+			router, err := model.Load("")
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = b.Listen(ctx, router, 1, func(string) {})
 			success := scenario == "reply" || scenario == "idle"
 			if (err == nil) != (success || scenario == "superseded") {
 				t.Fatalf("unexpected outcome %v", err)
