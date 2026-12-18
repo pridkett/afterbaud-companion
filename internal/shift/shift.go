@@ -12,6 +12,7 @@ import (
 
 	"afterbaud-companion/internal/console"
 	"afterbaud-companion/internal/journal"
+	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/model"
 	"afterbaud-companion/internal/notebook"
 	"afterbaud-companion/internal/outbox"
@@ -25,6 +26,7 @@ type Board interface {
 	console.Board
 	outbox.Board
 	BoardDay(context.Context, string) (string, error)
+	CheckIn(context.Context, string) (link.History, error)
 }
 
 type Options struct {
@@ -34,6 +36,7 @@ type Options struct {
 	Create, Resume, Heal, File, Deterministic bool
 	BuyRegion                                 bool
 	Started                                   func(id string) error
+	Propose                                   func(string) error
 	BeforeAction                              func(context.Context) error
 	BoardDay                                  string
 	CallMicros, SpendMicros                   int64
@@ -210,11 +213,11 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if _, err := refresh(ctx); err != nil {
 		return empty, err
 	}
-	day, err := b.BoardDay(ctx, o.Game)
+	history, err := b.CheckIn(ctx, o.Game)
 	if err != nil {
 		return empty, err
 	}
-	if o.BoardDay != "" && day != o.BoardDay {
+	if o.BoardDay != "" && history.Day != o.BoardDay {
 		return empty, errors.New("board day changed before entry")
 	}
 	limits := policy.Limits{Turns: o.Turns, Duration: o.Duration, Calls: o.Calls, SpendMicros: o.SpendMicros}
@@ -231,6 +234,12 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		return empty, err
 	}
 
+	proposal := propose(history, previous.Issues)
+	if proposal != nil && o.Propose != nil {
+		if err := o.Propose(proposal.label() + " Observe once during normal play."); err != nil {
+			return empty, err
+		}
+	}
 	s.result = Result{ID: rand.Text(), Status: "blocked", Report: "checkout unsaved"}
 	if o.Started != nil {
 		if err := o.Started(s.result.ID); err != nil {
@@ -251,28 +260,36 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if s.result.Status != "finished" && s.next == "" {
 		s.next = "Review the game and journal before authorizing another job."
 	}
-	notes := notebook.Update{Recap: s.result.Recap}
+	v, err := s.visit(history)
+	if err != nil {
+		return s.result, err
+	}
+	outcome := proposal.assess(s.result, v)
+	if outcome != "" {
+		s.result.Recap = strings.TrimSpace(s.result.Recap + " " + outcome)
+	}
+	notes := notebook.Update{Recap: s.result.Recap, Issue: outcome}
 	if previous.Goals == "" {
 		notes.Goals = s.next
 	}
 	if c.Pending {
-		notes.Issue = "Unresolved action. Check the journal and seat before further play."
+		notes.Issue = strings.TrimSpace(notes.Issue + " Unresolved action. Check the journal and seat before further play.")
 	}
 	err = s.book.Record(notes)
-	checkoutErr := s.checkout(ctx, b, p, day)
+	checkoutErr := s.checkout(ctx, b, p, v)
 	if s.result.Status != "finished" {
 		err = errors.Join(err, errors.New("shift stopped before completion"))
 	}
 	return s.result, errors.Join(err, checkoutErr)
 }
 
-func (s *session) checkout(ctx context.Context, b Board, p profile.Profile, day string) error {
+func (s *session) visit(history link.History) (report.Visit, error) {
 	r := &s.result
 	c := r.Console
-	v := report.Visit{Day: day, Game: s.opts.Game, Status: r.Status, Turns: c.Turns, Harness: "Afterbaud Companion"}
+	v := report.Visit{Day: history.Day, Game: s.opts.Game, Status: r.Status, Turns: c.Turns, Harness: "Afterbaud Companion"}
 	for _, reason := range c.Problems {
 		problem := report.Problem{Tool: "console_input", Action: "send input", Expected: "ready prompt", Observed: "unknown error"}
-		if c.Steps == 0 {
+		if !c.InputAttempted && c.Steps == 0 {
 			problem.Tool, problem.Action = "open_console", "open console"
 		}
 		if jobs[s.opts.Game] != nil {
@@ -293,17 +310,31 @@ func (s *session) checkout(ctx context.Context, b Board, p profile.Profile, day 
 			problem.Observed = "unexpected prompt"
 		case console.Refused:
 			problem.Observed = "repeated refusal"
-		case console.Cancelled:
+		case console.Cancelled, "close failed":
+			// The driver already recorded a separate close: <reason>
+			// incident. The visit summary is not an input failure.
 			continue
 		default:
 			if strings.HasPrefix(reason, "close: ") {
 				problem.Tool, problem.Action, problem.Expected = "close_console", "close console", "seat released"
 			}
 		}
+		for _, item := range history.Issues {
+			if matches(item, problem) {
+				problem.Previous = item.Previous
+				break
+			}
+		}
 		if err := v.Record(problem); err != nil {
-			return err
+			return report.Visit{}, err
 		}
 	}
+	return v, nil
+}
+
+func (s *session) checkout(ctx context.Context, b Board, p profile.Profile, v report.Visit) error {
+	r := &s.result
+	c := r.Console
 	mode := report.Preview
 	if s.opts.File && c.Closed && !c.Pending {
 		mode = report.File

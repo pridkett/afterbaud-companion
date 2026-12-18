@@ -38,5 +38,9 @@ func (s *session) play(ctx context.Context, log *journal.Journal, family string)
 }
 
 func jobResult(r structured.Result) console.Result {
-	return console.Result{Reason: r.Reason, Problems: r.Problems, Steps: r.Steps, Turns: r.Turns, Closed: r.Closed, Pending: r.Pending}
+	return console.Result{
+		StateRead: r.StateRead, ActionAck: r.ActionAck,
+		Reason: r.Reason, Problems: r.Problems, Steps: r.Steps,
+		Turns: r.Turns, Closed: r.Closed, Pending: r.Pending,
+	}
 }

@@ -10,11 +10,6 @@ import (
 	"afterbaud-companion/internal/report"
 )
 
-// Never interpolate free text into the Markdown. For Companion checkouts
-// recover the original labels only if the player-side allowlist accepts
-// every field. Even a well-formed claim about an earlier date is unverified.
-var checkoutLine = regexp.MustCompile(`^[0-9]+\. ([a-z_]+), ([a-z ]+)\. Expected ([a-z ]+)\. Observed ([A-Za-z0-9_ ]+)\.( Still happens, reported [0-9, -]+\.)?$`)
-
 type finding struct {
 	tool, action, expected, observed string
 	// Distinguish unclassified fragments without exposing their contents.
@@ -114,13 +109,10 @@ func (g *gameEvidence) collect(game Game, r Report) {
 	}
 	for line := range strings.SplitSeq(source, "\n") {
 		line = strings.TrimSpace(line)
-		if m := checkoutLine.FindStringSubmatch(line); m != nil {
-			var v report.Visit
-			if v.Record(report.Problem{Tool: m[1], Action: m[2], Expected: m[3], Observed: m[4]}) == nil {
-				g.add(game, r.At, finding{tool: m[1], action: m[2], expected: m[3], observed: m[4]})
-				found = true
-				continue
-			}
+		if p, ok := report.ParseProblem(line); ok {
+			g.add(game, r.At, finding{tool: p.Tool, action: p.Action, expected: p.Expected, observed: p.Observed})
+			found = true
+			continue
 		}
 		for _, part := range fragments.Split(strings.ToLower(line), -1) {
 			part = strings.TrimSpace(part)

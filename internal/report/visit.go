@@ -75,6 +75,22 @@ func (p Problem) line(n int) string {
 	return line
 }
 
+var checkoutLine = regexp.MustCompile(`^[0-9]+\. ([a-z_]+), ([a-z ]+)\. Expected ([a-z ]+)\. Observed ([A-Za-z0-9_ ]+)\.( Still happens, reported [0-9, -]+\.)?$`)
+
+// ParseProblem recovers only public labels. A line's claims about prior
+// dates are never evidence. Dates come from authenticated board activity.
+func ParseProblem(line string) (Problem, bool) {
+	m := checkoutLine.FindStringSubmatch(line)
+	if m == nil {
+		return Problem{}, false
+	}
+	p := Problem{Tool: m[1], Action: m[2], Expected: m[3], Observed: m[4]}
+	if p.validate() != nil {
+		return Problem{}, false
+	}
+	return p, true
+}
+
 type Plan struct {
 	Parts   []Checkout `json:"parts"`
 	Pending int        `json:"pending"` // additional parts retained in the source visit
