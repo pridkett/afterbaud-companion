@@ -87,20 +87,21 @@ expect home
 expect local-hints
 expect Press F2 in graphics mode
 keys t
-wait Charges may apply
+wait Send one test prompt
 keys n
 wait Test model
 keys t
-wait Charges may apply
+wait Send one test prompt
 keys y
 wait Press Enter to return
 expect Model check passed
 keys enter
 wait Start helper as Companion
 keys g
-wait game_custom.
-wait Press Enter to return
+wait GAME ACCESS
+wait [Enter] Back
 expect exultimate
+expect Board
 keys enter
 wait Start helper as Companion
 keys enter

@@ -17,11 +17,11 @@ func gameGuide(games []string, page int) (string, string) {
 	case "thepit", "thepit-go":
 		name, hint = "The PIT!", "Press ? in town or during a monster fight."
 	case "lord-native":
-		name, hint = "LORD", "Press ! in town, the forest or the inn."
+		name, hint = "LORD", "Use ! in town, forest or inn if Ask companion appears."
 	case "usurper-go":
 		name, hint = "Usurper", "Press / on Main Street."
 	case "bre-native":
-		name, hint = "Barren Realms Elite", "Press ! on the realm menu."
+		name, hint = "Barren Realms Elite", "Use ! on Play Game when [!] Ask companion appears."
 	case "sre":
 		name, hint = "Solar Realms Elite", "Press ! in the Galaxy Menu or Government Spending."
 	case "tradewars-go":
@@ -37,9 +37,8 @@ func gameGuide(games []string, page int) (string, string) {
 	return name, hint
 }
 
-func (d panel) homeFrame(f *frame, style func(int, int) string, row func(int, int, string)) {
+func (d panel) homeFrame(row func(int, int, string)) {
 	h := d.Home
-	f[0] = style(white, 55) + fmt.Sprintf("  PROFILE  /  %-26s  HELPER  /  %-27s", clip(h.Profile, 25), clip(d.Helper.State, 25))
 	footer := "[N] New profile   [D] Demo   [Q] Quit"
 	if h.Multiple {
 		footer = "[B] Next profile   " + footer
@@ -49,7 +48,6 @@ func (d panel) homeFrame(f *frame, style func(int, int) string, row func(int, in
 			row(y, dim, "")
 		}
 		if h.Profile == "" {
-			f[0] = style(white, 55) + fmt.Sprintf("  %-78s", "AFTERBAUD COMPANION   /   GET STARTED")
 			row(10, rose, "Bring a helper into your game")
 			row(12, white, "Connect your board, pick games and choose a model for private hints.")
 			row(14, mint, "[Enter] Set up a player profile")
@@ -65,9 +63,16 @@ func (d panel) homeFrame(f *frame, style func(int, int) string, row func(int, in
 	}
 	switch {
 	case h.Owned:
-		row(24, white, "[C] Contrast   [Q] Stop helper and quit   [S] Stop and return home")
+		row(24, white, "[C] Contrast  [Q] Stop helper and quit  [S] Stop, home")
 	case d.Helper.State == "stopped":
 		row(23, peach, "[G] Scan games   [T] Test model   [I] Model setup   [C] Contrast")
+		if d.width > 0 && d.width < 80 {
+			row(23, peach, "[G] Games  [T] Test model  [I] Setup  [C] Contrast")
+			footer = "[N] New   [D] Demo   [Q] Quit"
+			if h.Multiple {
+				footer = "[B] Profile   " + footer
+			}
+		}
 		row(24, white, footer)
 	default:
 		row(24, white, "[C] Contrast   [Q] Detach   Helper keeps running.")
@@ -79,6 +84,7 @@ func (d panel) homeFrame(f *frame, style func(int, int) string, row func(int, in
 		game, guide := gameGuide(h.Games, d.page)
 		switch d.Helper.State {
 		case "stopped":
+			row(21, dim, "")
 			row(13, white, "GAME GUIDE     "+game)
 			row(15, white, "HINTS MODEL    "+h.Model)
 			if h.Model == "" {
@@ -90,17 +96,17 @@ func (d panel) homeFrame(f *frame, style func(int, int) string, row func(int, in
 			if h.Owned {
 				row(17, mint, "Starting Companion...")
 			}
-			row(18, white, "Then invite Companion in your game to ask for private hints.")
+			row(18, white, "Once available, look for the invite option in the game.")
 			row(19, lilac, guide)
-			row(21, dim, "Model calls may incur charges. No calls while idle.")
 			if h.ModelProblem != "" {
 				row(21, peach, h.ModelProblem)
 			}
 		case "available":
-			row(13, mint, "Invite your helper in the game, then send a private question.")
+			row(13, mint, "Invite your helper when the game offers a shortcut.")
 			if h.Owned {
-				row(13, mint, "Invite Companion in the game, then send a private question.")
+				row(13, mint, "Invite Companion in the game when the shortcut is shown.")
 			}
+			row(21, dim, "No shortcut? Try A on the board's Door games menu.")
 			row(18, white, "GAME GUIDE     "+game)
 			row(19, lilac, guide)
 		case "away (reconnecting)":

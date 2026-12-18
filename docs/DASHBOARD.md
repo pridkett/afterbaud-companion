@@ -43,7 +43,7 @@ even when its helper is stopped. Only the helper can report live status.
 The legacy `listen` command and SysOp feedback process have no player
 dashboard controls.
 
-Use an 80 × 24 or larger terminal. With `-kitty`, the dashboard checks
+The dashboard follows terminal resizes down to 60 × 18. Below 24 rows the banner folds away. With `-kitty`, the dashboard checks
 graphics support and falls back to the ANSI banner on timeout. Use
 `-contrast` or press **C** for high contrast text. On a smaller terminal,
 enlarge the window to restore the controls or press **Q** to detach.

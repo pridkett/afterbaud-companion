@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/model"
 	"afterbaud-companion/internal/service"
 )
@@ -11,6 +12,7 @@ import (
 // Home is present only in the interactive launcher. It contains public
 // labels for the selected profile, never its credentials or board URL.
 type Home struct {
+	Catalog                               []link.Access
 	Profile, Model, Problem, ModelProblem string
 	Games                                 []string
 	Owned, Multiple                       bool
@@ -39,6 +41,7 @@ type Receipt struct {
 }
 
 type panel struct {
+	width, height int
 	Player
 	tab, choice, page       int
 	contrast                bool
@@ -70,6 +73,15 @@ func (d *panel) key(k byte) (command string, quit bool) {
 	}
 	if k == 'q' || k == 3 || k == 4 {
 		return "", true
+	}
+	if d.Home != nil && d.Home.Catalog != nil {
+		switch k {
+		case 'j', '\t':
+			d.page++
+		case '\r', '\n', 'g':
+			return "", true
+		}
+		return "", false
 	}
 	d.notice = ""
 	if d.confirm != "" && !(k == 'm' && d.confirm == "model") {
@@ -121,7 +133,7 @@ func (d *panel) key(k byte) (command string, quit bool) {
 				if h.Model == "" {
 					return "setup", true
 				}
-				d.confirm, d.prompt = "test", "Send one test prompt? Charges may apply."
+				d.confirm, d.prompt = "test", "Send one test prompt?"
 				return "", false
 			case 'p', 'r', 's', 'x', 'm':
 				d.notice = "Press Enter to start your helper first."
@@ -181,7 +193,7 @@ func (d *panel) key(k byte) (command string, quit bool) {
 
 // Rows are self-contained and padded, so an update never erases neighboring
 // content or leaves a tail behind when a label gets shorter.
-type frame [18]string
+type frame []string
 
 func clip(text string, width int) string {
 	text = strings.Map(func(r rune) rune {
@@ -197,7 +209,17 @@ func clip(text string, width int) string {
 }
 
 func (d panel) frame() frame {
-	var f frame
+	w, h := d.width, d.height
+	if w == 0 {
+		w, h = 80, 24
+	}
+	top := 6
+	if h < 24 {
+		top = 0
+	}
+	rows := h - top
+	f := make(frame, h)
+	blank := strings.Repeat(" ", w)
 	style := func(fg, back int) string {
 		if d.contrast {
 			if back != bg {
@@ -210,27 +232,50 @@ func (d panel) frame() frame {
 		}
 		return fmt.Sprintf("\x1b[0;38;5;%d;48;5;%dm", fg, back)
 	}
+	for i := top; i < h; i++ {
+		f[i] = style(dim, bg) + blank
+	}
+	put := func(n, fg int, text string) {
+		f[top+n] = style(fg, bg) + fmt.Sprintf("  %-*s", w-2, clip(text, w-4))
+	}
+	if d.Home != nil && d.Home.Catalog != nil {
+		d.catalogFrame(w, rows, put)
+		return f
+	}
 	row := func(y, fg int, text string) {
-		f[y-7] = style(fg, bg) + fmt.Sprintf("  %-78s", clip(text, 76))
-	}
-	for y := 7; y <= 24; y++ {
-		row(y, dim, "")
-	}
-	f[0] = style(white, 55) + fmt.Sprintf("  PLAYER  /  PAIRED PROFILE    HELPER  /  %-38s", clip(d.Helper.State, 36))
-	f[2] = style(dim, bg) + "  "
-	for i, title := range []string{"Live Link", "Night Shift", "Reports"} {
-		fg, back := dim, bg
-		mark := " "
-		if d.tab == i {
-			fg, back = bg, mint
-			mark = ">"
+		n := y - 7
+		if n >= 15 {
+			n += rows - 18
+		} else if n >= 5 && d.tab == 0 {
+			n += (n - 4) * (rows - 18) / 11
 		}
-		f[2] += style(fg, back) + fmt.Sprintf("%s [%d] %-14s", mark, i+1, title)
+		put(n, fg, text)
 	}
-	f[2] += style(lilac, bg) + " [Tab] Next       "
-	f[3] = style(60, bg) + "  " + strings.Repeat("─", 76) + "  "
-	f[15] = f[3]
-	row(23, peach, "HELPER   [P] Pause  [R] Resume  [S] Stop  [X] Disconnect  [M] Model")
+	label := "PLAYER  /  PAIRED PROFILE"
+	if d.Home != nil {
+		label = "PROFILE  /  " + d.Home.Profile
+		if d.Home.Profile == "" {
+			label = "AFTERBAUD COMPANION   /   GET STARTED"
+		}
+	}
+	header := label
+	if d.Helper.State != "" {
+		header = fmt.Sprintf("%-*sHELPER  /  %s", w/2, clip(label, w/2-2), d.Helper.State)
+	}
+	f[top] = style(white, 55) + fmt.Sprintf("  %-*s", w-2, clip(header, w-3))
+	f[top+2] = style(dim, bg) + "  "
+	span := (w - 14) / 3
+	for i, title := range []string{"Live Link", "Night Shift", "Reports"} {
+		fg, back, mark := dim, bg, " "
+		if d.tab == i {
+			fg, back, mark = bg, mint, ">"
+		}
+		f[top+2] += style(fg, back) + fmt.Sprintf("%-*s", span, clip(fmt.Sprintf("%s[%d] %s", mark, i+1, title), span))
+	}
+	f[top+2] += style(lilac, bg) + fmt.Sprintf("%-*s", w-2-span*3, " [Tab] Next")
+	f[top+3] = style(60, bg) + "  " + strings.Repeat("─", w-4) + "  "
+	f[h-3] = f[top+3]
+	row(23, peach, "[P] Pause  [R] Resume  [S] Stop  [X] Disconnect  [M] Model")
 	row(24, white, "[C] Contrast   [Q] Detach   "+d.exit())
 	pending, filed, unknown := 0, 0, 0
 	for _, r := range d.Reports {
@@ -257,14 +302,15 @@ func (d panel) frame() frame {
 	if d.Paused {
 		shift += "  /  PAUSED"
 	}
+	capacity := rows - 9
 	page := func(n int) int {
-		if n <= 9 {
+		if n <= capacity {
 			return 0
 		}
-		pages := (n + 8) / 9
+		pages := (n + capacity - 1) / capacity
 		index := d.page % pages
 		row(22, lilac, fmt.Sprintf("[J] More   /   Page %d of %d", index+1, pages))
-		return index * 9
+		return index * capacity
 	}
 	switch d.tab {
 	case 0:
@@ -304,7 +350,7 @@ func (d panel) frame() frame {
 			row(13, peach, "NEW ROUTE   "+c.Name)
 			row(15, white, "NEW MODEL   "+c.Model)
 			row(16, mint, fmt.Sprintf("%s   /   %d calls left", location(c), c.Left))
-			row(18, white, "Future private requests go to this provider. Charges may apply.")
+			row(18, white, "Future private requests go to this provider.")
 			row(19, white, "Active work is cancelled. A running helper reconnects.")
 			row(21, dim, "Paused and disconnected helpers stay offline.")
 		}
@@ -312,7 +358,7 @@ func (d panel) frame() frame {
 		row(11, rose, "02   NIGHT SHIFT    /    "+shift)
 		row(12, dim, "GAME            STATE           CALLS  TURNS   OBJECTIVE")
 		first := page(len(d.Jobs))
-		for i, j := range d.Jobs[first:min(first+9, len(d.Jobs))] {
+		for i, j := range d.Jobs[first:min(first+capacity, len(d.Jobs))] {
 			fg := white
 			if j.State == "running" {
 				fg = mint
@@ -325,7 +371,7 @@ func (d panel) frame() frame {
 			if j.Reserved > 0 {
 				calls = fmt.Sprintf("~%d", j.Reserved)
 			}
-			row(13+i, fg, fmt.Sprintf("%-15s %-15s %-6s %-7s%s", j.Game, j.State, calls, turns, j.Goal))
+			put(6+i, fg, fmt.Sprintf("%-15s %-15s %-6s %-7s%s", j.Game, j.State, calls, turns, j.Goal))
 		}
 		if len(d.Jobs) == 0 {
 			row(15, dim, "Run companion night preview to review a plan.")
@@ -334,15 +380,15 @@ func (d panel) frame() frame {
 		row(11, rose, "03   PLAYER CHECKOUTS    /    "+totals)
 		row(12, dim, "LATEST SHIFT + PINNED VISIT       FILED      PENDING      DELIVERY")
 		first := page(len(d.Reports))
-		for i, r := range d.Reports[first:min(first+9, len(d.Reports))] {
+		for i, r := range d.Reports[first:min(first+capacity, len(d.Reports))] {
 			fg := white
 			if r.Pending > 0 {
 				fg = peach
 			}
 			if r.State == "unavailable" {
-				row(13+i, rose, fmt.Sprintf("%-33s %-10s %-12s %s", r.Game, "--", "--", r.State))
+				put(6+i, rose, fmt.Sprintf("%-33s %-10s %-12s %s", r.Game, "--", "--", r.State))
 			} else {
-				row(13+i, fg, fmt.Sprintf("%-33s %-10d %-12d %s", r.Game, r.Filed, r.Pending, r.State))
+				put(6+i, fg, fmt.Sprintf("%-33s %-10d %-12d %s", r.Game, r.Filed, r.Pending, r.State))
 			}
 		}
 		if len(d.Reports) == 0 {
@@ -350,10 +396,10 @@ func (d panel) frame() frame {
 		}
 	}
 	if d.Home != nil {
-		d.homeFrame(&f, style, row)
+		d.homeFrame(row)
 	}
 	if d.confirm != "" {
-		row(23, peach, d.prompt+"   [Y] Confirm   [N] Cancel")
+		row(23, peach, clip(d.prompt, w-31)+"   [Y] Confirm   [N] Cancel")
 	} else if d.notice != "" {
 		row(22, mint, d.notice)
 	}
@@ -370,8 +416,8 @@ func location(c model.Choice) string {
 func (f frame) diff(old frame) string {
 	var b strings.Builder
 	for i, line := range f {
-		if line != old[i] {
-			fmt.Fprintf(&b, "\x1b[%d;1H%s\x1b[0m", 7+i, line)
+		if line != "" && (i >= len(old) || line != old[i]) {
+			fmt.Fprintf(&b, "\x1b[%d;1H%s\x1b[0m", 1+i, line)
 		}
 	}
 	return b.String()
