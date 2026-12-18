@@ -47,3 +47,61 @@ After F2 and a private question, the scanner found the authorized tools, the wor
 ## Known boundaries
 
 The legacy `listen` command expects the built-in Exultimate installation on the unified endpoint. It stays active only while the player shares a session. It has no background reconnect, cost accounting beyond the per-run call cap, paired device identity, durable memory or model failover. The live game can change between observation and acceptance. Check the session before retrying a failed delivery.
+
+## Autonomous shift gate
+
+From the companion root with Go and Python 3, use local checkouts of
+Afterbaud and the native PIT! worker supporting [practice play](PLAY.md).
+Run on macOS or Linux.
+
+```sh
+AFTERBAUD_DIR=/path/to/Renegade THEPIT_DIR=/path/to/thepit ./scripts/shift.sh
+```
+
+The gate builds the CLI and worker and uses a Go test overlay in Afterbaud.
+Every case gets a new in-memory board, private home, temporary game world,
+expiring player credential and level 1 fighter with 10 HP and 200 gold.
+The CLI runs setup, scans and reloads the saved profile. A loopback chat
+fixture selects option 0 (advance or strike). Each request reserves one
+simulated millionth against a budget of 64, reduced to one in the budget
+test. No production endpoint, paid inference, game assets or player keys
+are needed. The script removes the temporary files on exit.
+
+### Sample trace
+
+One macOS arm64 run with Go 1.27.4, Afterbaud `59121a9` and PIT! `648a358`
+took 10.13 seconds excluding compilation. Counts include discovery and
+recovery. MCP counts HTTP requests reaching the fixture, and model counts
+chat requests. Steps count applied inputs once. The real game rolls combat
+and worker startup can require another scan, so counts and times vary.
+
+| Case | Time | MCP | Model | Open / closed | Steps | Heal / deposit | Replays | Checkouts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Two complete jobs | 1.407 s | 162 | 10 | 2 / 2 | 24 | 1 / 1 | 0 | 2 |
+| Lost deposit receipt | 0.635 s | 115 | 8 | 1 / 1 | 17 | 1 / 1 | 1 | 1 |
+| Crash during checkout | 0.914 s | 119 | 8 | 1 / 1 | 17 | 1 / 1 | 0 | 1 |
+| Disconnect | 2.144 s | 182 | 16 | 3 / 3 | 23 | 1 / 1 | 0 | 2 |
+| Stale prompt | 2.169 s | 157 | 11 | 3 / 3 | 19 | 1 / 1 | 0 | 2 |
+| Low budget | 1.291 s | 133 | 7 | 3 / 3 | 16 | 1 / 1 | 0 | 2 |
+| Human return | 1.381 s | 149 | 10 | 3 / 3 | 18 | 1 / 1 | 0 | 1 |
+
+The gate checks the private roster after each process exits, verifies the
+step sequence, charges and bank balances, then reads the journal and
+exports notes offline. The second normal job must open an existing fighter
+with the previous balance and its own visit ID.
+
+- After a deposit commits, the test drops its response. Only identical
+  input at the same step with the same balance passes. In a separate case
+  SIGKILL lands after the board saves a checkout and before the CLI gets
+  its receipt. Fresh processes reconcile and retry by the original visit ID.
+  The board must see one checkout.
+- The test disconnects a presence check, sends a stale prompt expectation,
+  limits planning to one call or starts the board's terminal presence hook
+  during planning. This last case simulates a returning human without
+  typing into another game session. The CLI must release its own console
+  and leave the human seat intact. It cannot file while that seat is busy.
+- These four cases stop before the first combat move, or after one move
+  for low budget. A second play command must refuse the saved fight
+  without advancing it or calling the model. Only an explicit `-resume`
+  completes it. Two checkouts represent separate paused and finished visits.
+  Human return allows only the finished checkout after the human leaves.
