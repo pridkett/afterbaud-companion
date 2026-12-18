@@ -9,6 +9,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | Command | What works here |
 | --- | --- |
 | `companion demo` | Offline, interactive 256-color ANSI preview with sample data. Add `-kitty` for the pixel-art banner. |
+| `companion init` | Guided or headless setup for a named player profile. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
 | `companion listen` | A foreground, tips-only listener for Exultimate. It waits for a submitted question, asks a configured model and delivers the answer privately. |
 
@@ -34,7 +35,22 @@ export AFTERBAUD_MCP_URL='http://127.0.0.1:8080/mcp'
 ./bin/companion scan
 ```
 
-Use HTTPS for a remote board. The scanner shows what the server currently advertises. An unavailable worker may be missing from discovery.
+HTTP is allowed only on loopback. Use HTTPS for a remote board. Keep credentials out of URLs, shell arguments and profile files. The scanner calls only `afterbaud_get_permissions`, `afterbaud_list_games` and paginated `tools/list` after connecting. A granted installation with no advertised tools may have an unavailable worker. A missing installation may have lost its grant. Unsupported games can still advertise console or structured tools. Discovery never opens a console or plays a turn.
+
+### Player profiles
+
+Run `./bin/companion init` for guided setup. Press Enter to use the environment settings above and select one or more installation IDs from the catalog. For unattended setup use this equivalent command with the environment already configured.
+
+```sh
+./bin/companion init -headless -profile home -games exultimate -key-ref env:AFTERBAUD_MCP_TOKEN
+./bin/companion scan -profile home
+```
+
+Use `-url` to override the board endpoint at setup. Separate installation IDs with commas. To use an existing credential store entry, pass `-key-ref keychain:home`. Use service `afterbaud-companion` and account `home` for the generic password in macOS Keychain or the matching service and account attributes in Linux Secret Service (`secret-tool`). Choose a different account name for each key. Names starting with `COMPANION_MODEL_KEY` are reserved for models.
+
+Profiles live in `afterbaud-companion/board-NAME.json` under your OS user configuration directory. The private file stores the endpoint, opaque board and account IDs, enabled installations and credential reference. Rotate the key at its source. Every connection verifies both IDs and current grants. Player mode refuses SysOp and administrator keys. Choose a new name to change the selection or pair another account. Existing names cannot be overwritten.
+
+Both `scan` and `listen` accept `-profile NAME`. Without the flag they use the `default` profile created by plain `init`. If that profile does not exist, they use the environment directly, including for older boards without stable identity fields. These temporary connections cannot verify a previous identity.
 
 ### Private questions
 

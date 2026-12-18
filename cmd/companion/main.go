@@ -5,13 +5,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
+	"maps"
 	"os"
 	"os/signal"
-	"strings"
-	"time"
+	"slices"
 
 	"afterbaud-companion/internal/deck"
-	"afterbaud-companion/internal/link"
 )
 
 func main() {
@@ -22,54 +22,63 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+type command struct {
+	usage string
+	run   func(context.Context, []string) error
+}
+
+var commands = map[string]command{}
+
+func register(name, usage string, run func(context.Context, []string) error) {
+	if _, exists := commands[name]; exists {
+		panic("duplicate command: " + name)
+	}
+	commands[name] = command{usage, run}
+}
+
+func init() {
+	register("demo", "companion demo [-kitty]    Offline terminal study (default)", func(_ context.Context, args []string) error {
+		flags := flag.NewFlagSet("demo", flag.ContinueOnError)
+		graphics := flags.Bool("kitty", false, "use Kitty graphics for the banner")
+		if err := parseFlags(flags, args); err != nil {
+			return err
+		}
+		return deck.Run(*graphics)
+	})
+}
+
+// Do not echo invalid arguments. A mistaken flag could contain a secret.
+func parseFlags(flags *flag.FlagSet, args []string) error {
+	flags.SetOutput(io.Discard)
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
+		flags.SetOutput(os.Stderr)
+		flags.PrintDefaults()
+		if errors.Is(err, flag.ErrHelp) {
+			return flag.ErrHelp
+		}
+		return errors.New("invalid arguments")
+	}
+	return nil
+}
+
 func run(ctx context.Context, args []string) error {
 	cmd := "demo"
 	if len(args) > 0 {
 		cmd, args = args[0], args[1:]
 	}
-	switch cmd {
-	case "demo":
-		flags := flag.NewFlagSet("demo", flag.ContinueOnError)
-		graphics := flags.Bool("kitty", false, "use Kitty graphics for the banner")
-		if err := flags.Parse(args); err != nil {
-			return err
-		}
-		return deck.Run(*graphics)
-	case "scan", "listen":
-		flags := flag.NewFlagSet(cmd, flag.ContinueOnError)
-		limit := flags.Int("limit", 10, "maximum model calls in this run")
-		if err := flags.Parse(args); err != nil {
-			return err
-		}
-		endpoint := os.Getenv("AFTERBAUD_MCP_URL")
-		if endpoint == "" {
-			return errors.New("set AFTERBAUD_MCP_URL to your board's /mcp endpoint")
-		}
-		initCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		defer cancel()
-		b, err := link.Connect(initCtx, endpoint, os.Getenv("AFTERBAUD_MCP_TOKEN"))
-		if err != nil {
-			return err
-		}
-		defer b.Close()
-		if cmd == "scan" {
-			for _, row := range b.Catalog() {
-				fmt.Println(strings.Map(func(r rune) rune {
-					if r < 32 || r > 126 {
-						return '?'
-					}
-					return r
-				}, row))
-			}
+	if c, ok := commands[cmd]; ok {
+		err := c.run(ctx, args)
+		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
-		model := link.Model{URL: os.Getenv("COMPANION_MODEL_URL"), Name: os.Getenv("COMPANION_MODEL"), Key: os.Getenv("COMPANION_MODEL_KEY")}
-		return b.Listen(ctx, model, *limit, func(m string) { fmt.Println(m) })
-	default:
-		fmt.Println("companion demo [-kitty]    Offline terminal study (default)\ncompanion scan             List board grants and tools\ncompanion listen [-limit 10]  Answer private Exultimate questions")
-		if cmd != "help" && cmd != "-h" && cmd != "--help" {
-			return errors.New("unknown command")
-		}
-		return nil
+		return err
 	}
+	for _, name := range slices.Sorted(maps.Keys(commands)) {
+		fmt.Println(commands[name].usage)
+	}
+	if cmd != "help" && cmd != "-h" && cmd != "--help" {
+		return errors.New("unknown command")
+	}
+	return nil
 }

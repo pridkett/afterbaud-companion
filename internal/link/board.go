@@ -4,15 +4,16 @@ package link
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
+
+	"afterbaud-companion/internal/profile"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -25,9 +26,12 @@ type Game struct {
 }
 
 type Board struct {
-	session *mcp.ClientSession
-	games   []Game
-	tools   map[string]bool
+	session            *mcp.ClientSession
+	games              []Game
+	tools              map[string]bool
+	boardID, accountID string
+	selected           []string
+	keyHash            [sha256.Size]byte
 }
 
 type bearer string
@@ -41,18 +45,29 @@ func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func client(endpoint, key string) (*http.Client, error) {
-	u, err := url.Parse(endpoint)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return nil, errors.New("provide an absolute endpoint without credentials, query or fragment")
-	}
-	local := u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback()
-	if u.Scheme != "https" && !(local && u.Scheme == "http") {
-		return nil, errors.New("use HTTPS or local loopback HTTP")
+	if err := profile.ValidateEndpoint(endpoint); err != nil {
+		return nil, err
 	}
 	return &http.Client{Transport: bearer(key), Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, nil
 }
 
 func Connect(ctx context.Context, endpoint, key string) (*Board, error) {
+	return connect(ctx, endpoint, key, nil)
+}
+
+// ConnectProfile verifies identity before any game can be selected.
+func ConnectProfile(ctx context.Context, p profile.Profile) (*Board, error) {
+	if err := p.Validate(); err != nil {
+		return nil, err
+	}
+	key, err := profile.Secret(ctx, p.KeyRef)
+	if err != nil {
+		return nil, err
+	}
+	return connect(ctx, p.Endpoint, key, &p)
+}
+
+func connect(ctx context.Context, endpoint, key string, p *profile.Profile) (*Board, error) {
 	if strings.TrimSpace(key) == "" {
 		return nil, errors.New("set AFTERBAUD_MCP_TOKEN")
 	}
@@ -65,24 +80,106 @@ func Connect(ctx context.Context, endpoint, key string) (*Board, error) {
 	if err != nil {
 		return nil, errors.New("MCP connection failed. Check URL and board key")
 	}
-	b := &Board{session: s, tools: make(map[string]bool)}
-	if err = b.discover(ctx); err != nil {
+	b := &Board{session: s, keyHash: sha256.Sum256([]byte(key)), tools: make(map[string]bool)}
+	if err = b.discover(ctx, p, key); err != nil {
 		b.Close()
 		return nil, err
 	}
 	return b, nil
 }
-func (b *Board) Close() { b.session.Close() }
-func (b *Board) discover(ctx context.Context) error {
+func (b *Board) Close()                                { b.session.Close() }
+func (b *Board) UsesKey(key string) bool               { return sha256.Sum256([]byte(key)) == b.keyHash }
+func (b *Board) Identity() (boardID, accountID string) { return b.boardID, b.accountID }
+func (b *Board) HasTool(name string) bool              { return b.tools[name] }
+
+func (b *Board) Games() []Game {
+	games := slices.Clone(b.games)
+	for i := range games {
+		games[i].Rights = slices.Clone(games[i].Rights)
+	}
+	return games
+}
+
+func (b *Board) Enabled(id string) bool {
+	if b.selected != nil && !slices.Contains(b.selected, id) {
+		return false
+	}
+	for _, g := range b.games {
+		if g.ID == id {
+			return slices.Contains(g.Rights, "read") || slices.Contains(g.Rights, "write")
+		}
+	}
+	return false
+}
+
+var ErrIdentity = errors.New("board or account mismatch. Check your profile and player key")
+var ErrOperator = errors.New("SysOp or admin key refused. Use a dedicated player credential")
+
+func (b *Board) discover(ctx context.Context, expected *profile.Profile, key string) error {
 	var p struct {
-		Games []Game `json:"games"`
+		BoardID   string `json:"board_id"`
+		AccountID string `json:"account_id"`
+		Games     []Game `json:"games"`
+		Limits    struct {
+			Advisory bool `json:"user_and_key_limits_advisory"`
+		} `json:"limits"`
 	}
 	if err := b.call(ctx, "afterbaud_get_permissions", map[string]any{}, &p); err != nil {
 		return err
 	}
-	b.games = p.Games
+	if p.Limits.Advisory {
+		return ErrOperator
+	}
+	// Reflected credentials must never reach the saved identity or catalog.
+	if strings.Contains(p.BoardID, key) || strings.Contains(p.AccountID, key) {
+		return errors.New("unsafe board identity")
+	}
+	b.boardID, b.accountID = p.BoardID, p.AccountID
+	if expected != nil {
+		if expected.BoardID != p.BoardID || expected.AccountID != p.AccountID {
+			return ErrIdentity
+		}
+		b.selected = slices.Clone(expected.Games)
+	}
+	grants := map[string]Game{}
+	for _, g := range p.Games {
+		for _, right := range g.Rights {
+			if right != "read" && right != "write" {
+				return ErrOperator
+			}
+		}
+		if _, found := grants[g.ID]; found {
+			return errors.New("ambiguous game grants")
+		}
+		grants[g.ID] = g
+	}
+	var list struct {
+		Games []Game `json:"games"`
+	}
+	if err := b.call(ctx, "afterbaud_list_games", map[string]any{}, &list); err != nil {
+		return err
+	}
+	// Only the permissions response can grant rights. A disappearing world
+	// between these calls must not keep its previous authorization.
+	seen := map[string]bool{}
+	prefixes := map[string]bool{}
+	for _, g := range list.Games {
+		if seen[g.ID] || prefixes[g.Prefix] || g.ID == "" || g.Prefix == "" ||
+			strings.Contains(g.ID, key) || strings.Contains(g.Prefix, key) {
+			return errors.New("invalid installation catalog")
+		}
+		seen[g.ID] = true
+		prefixes[g.Prefix] = true
+		grant, ok := grants[g.ID]
+		if ok && grant.Prefix != g.Prefix {
+			return errors.New("installation prefix changed during discovery")
+		}
+		g.Rights = grant.Rights
+		b.games = append(b.games, g)
+	}
+	// The SDK iterator follows nextCursor until the last page.
 	for t, err := range b.session.Tools(ctx, nil) {
-		if err != nil {
+		if err != nil || t == nil {
 			return errors.New("could not list authorized tools")
 		}
 		b.tools[t.Name] = true
@@ -129,17 +226,41 @@ func (b *Board) Catalog() []string {
 		if b.has(g, "get_scene") || b.has(g, "get_ship") {
 			features = append(features, "structured")
 		}
-		if len(features) == 0 {
-			features = append(features, "discovery only")
+		available := false
+		for name := range b.tools {
+			if strings.HasPrefix(name, g.Prefix) {
+				available = true
+				break
+			}
+		}
+		switch {
+		case len(g.Rights) == 0:
+			features = append(features, "missing grant")
+		case !available:
+			features = append(features, "worker unavailable or no advertised tools")
+		case g.ID != "exultimate":
+			features = append(features, "unsupported game for tips")
+		case !slices.Contains(g.Rights, "write"):
+			features = append(features, "missing Player write grant")
+		case !b.has(g, "look", "wait", "advise"):
+			features = append(features, "tips unsupported by worker")
+		}
+		if b.selected != nil && !slices.Contains(b.selected, g.ID) {
+			features = append(features, "disabled")
 		}
 		rows = append(rows, fmt.Sprintf("%s  %s  %s  %s", g.ID, g.Prefix, strings.Join(g.Rights, ","), strings.Join(features, ", ")))
+	}
+	for _, id := range b.selected {
+		if !slices.ContainsFunc(b.games, func(g Game) bool { return g.ID == id }) {
+			rows = append(rows, id+"  missing grant or installation removed")
+		}
 	}
 	return rows
 }
 
 func (b *Board) advisor() (string, error) {
 	for _, g := range b.games {
-		if g.ID == "exultimate" && g.Prefix == "exultimate_" && slices.Contains(g.Rights, "write") && b.has(g, "look", "wait", "advise") {
+		if g.ID == "exultimate" && b.Enabled(g.ID) && slices.Contains(g.Rights, "write") && b.has(g, "look", "wait", "advise") {
 			return g.Prefix, nil
 		}
 	}
