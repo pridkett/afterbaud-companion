@@ -29,6 +29,7 @@ type Job struct {
 	RetryAt                           time.Time
 	// A crash reserves the entire possible planning charge.
 	Reserved int
+	Resume   bool // distinguish saved-game objectives in the dashboard
 }
 
 func (j Job) waiting() bool { return j.State == "queued" || j.State == "busy" }
@@ -38,9 +39,34 @@ type record struct {
 	Binding, Plan string
 }
 
-func state(p profile.Profile, change func(*record) error) (Status, error) {
+func bindingFor(p profile.Profile) string {
 	key, _ := json.Marshal([2]string{p.BoardID, p.AccountID})
-	binding := ledger.Digest(key)
+	return ledger.Digest(key)
+}
+
+const file = "run.v1"
+
+func decode(data []byte, binding string) (record, error) {
+	s := record{Binding: binding}
+	if data != nil && (json.Unmarshal(data, &s) != nil || s.Binding != binding || (s.Day != "" && (s.ID == "" || len(s.Jobs) == 0))) {
+		return record{}, errors.New("invalid Night Shift record")
+	}
+	return s, nil
+}
+
+// Snapshot is for displays only. It never takes the worker's ledger lock.
+func Snapshot(p profile.Profile) (Status, error) {
+	binding := bindingFor(p)
+	data, err := ledger.Snapshot("night", binding, file)
+	if err != nil {
+		return Status{}, err
+	}
+	s, err := decode(data, binding)
+	return s.Status, err
+}
+
+func state(p profile.Profile, change func(*record) error) (Status, error) {
+	binding := bindingFor(p)
 	var dir *os.File
 	var err error
 	// Controls share only short local read/modify/write transactions. Never
@@ -56,14 +82,13 @@ func state(p profile.Profile, change func(*record) error) (Status, error) {
 		return Status{}, err
 	}
 	defer dir.Close()
-	const file = "run.v1"
 	data, err := ledger.Read(dir, file)
 	if err != nil {
 		return Status{}, err
 	}
-	s := record{Binding: binding}
-	if data != nil && (json.Unmarshal(data, &s) != nil || s.Binding != binding || (s.Day != "" && (s.ID == "" || len(s.Jobs) == 0))) {
-		return Status{}, errors.New("invalid Night Shift record")
+	s, err := decode(data, binding)
+	if err != nil {
+		return Status{}, err
 	}
 	if change != nil {
 		if err := change(&s); err != nil {

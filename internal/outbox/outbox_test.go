@@ -236,3 +236,19 @@ func TestMultiPart(t *testing.T) {
 		})
 	}
 }
+
+func TestSnapshotDuringCheckout(t *testing.T) {
+	b, p, v := fixture(t)
+	approve(t, p, "a", v)
+	b.after = func() {
+		if s, err := Snapshot(p, "a"); err != nil || s.Filed != 0 || s.Total != 1 || s.Reason != unknown {
+			t.Fatal(s, err)
+		}
+	}
+	if _, err := Submit(t.Context(), b, p, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := Snapshot(p, "a"); err != nil || s.Filed != 1 {
+		t.Fatal(s, err)
+	}
+}

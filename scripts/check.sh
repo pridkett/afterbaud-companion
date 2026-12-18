@@ -43,3 +43,5 @@ SCRIPT
     agentterm run --cols 80 --rows 24 --cell 10x20 --profile "$profile" \
         --dir "$tmp" --out "$tmp" --script "$tmp/test.txt" -- "$tmp/companion" "$@"
 done
+
+COMPANION_DASHBOARD_TEST_BIN="$tmp/companion" go test -count=1 -v ./testdata/dashboard

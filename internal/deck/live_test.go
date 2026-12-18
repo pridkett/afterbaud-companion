@@ -1,0 +1,66 @@
+package deck
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"afterbaud-companion/internal/model"
+	"afterbaud-companion/internal/service"
+)
+
+func TestLiveFrames(t *testing.T) {
+	p := Player{Helper: service.Snapshot{Session: "secret", State: "available", Models: []model.Choice{
+		{Name: "desktop", Model: "mini", Local: true, Active: true, Left: 5},
+		{Name: "remote", Model: "bad\x1b[2J" + strings.Repeat("X", 200), Left: 2},
+	}}}
+	for range 11 {
+		p.Jobs = append(p.Jobs, Visit{Game: "thepit", State: "running", Goal: "fight trainee"})
+		p.Reports = append(p.Reports, Receipt{Game: "thepit", State: "needs approval", Pending: 1})
+	}
+	d := panel{Player: p}
+	initial := d.frame()
+	if initial.diff(initial) != "" {
+		t.Fatal("idle screen redraw")
+	}
+	d.Helper.State = "thinking"
+	update := d.frame().diff(initial)
+	t.Logf("ANSI startup %d bytes, Kitty startup %d bytes, idle 0, available to thinking %d bytes", len(banner(false))+len(initial.diff(frame{})), len(banner(true))+len(initial.diff(frame{})), len(update))
+	if len(update) > 250 || !strings.Contains(update, "thinking") || strings.Contains(update, "\x1b_G") || strings.Contains(update, "\x1b[2J") {
+		t.Fatalf("unexpected update %q", update)
+	}
+	sgr := regexp.MustCompile("\x1b\\[[0-9;]+m")
+	for _, key := range []byte("123jcmnspnxnrn") {
+		d.key(key)
+		for y, row := range d.frame() {
+			plain := sgr.ReplaceAllString(row, "")
+			if strings.ContainsAny(plain, "\x1b\r\n") || strings.Contains(plain, "secret") || utf8.RuneCountInString(plain) != 80 {
+				t.Fatalf("key %c row %d: %q", key, y+7, plain)
+			}
+		}
+	}
+}
+
+func TestConfirmation(t *testing.T) {
+	p := Player{Helper: service.Snapshot{Session: "first", State: "paused", Models: []model.Choice{{Name: "one", Active: true}, {Name: "two", Left: 1}}}}
+	d := panel{Player: p}
+	for key, verb := range map[byte]string{'m': "model first two", 's': "stop first", 'p': "pause first", 'x': "disconnect first", 'r': "resume first"} {
+		if c, _ := d.key(key); c != "" {
+			t.Fatal("no confirmation")
+		}
+		if c, _ := d.key('n'); c != "" {
+			t.Fatal("cancel acted")
+		}
+		d.key(key)
+		if c, _ := d.key('y'); c != verb {
+			t.Fatal(c, verb)
+		}
+	}
+	d.key('m')
+	p.Helper.Session = "second"
+	d.refresh(p)
+	if c, _ := d.key('y'); c != "" {
+		t.Fatal("stale confirmation")
+	}
+}

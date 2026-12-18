@@ -16,7 +16,7 @@ type options struct {
 	plan, at, zone                                                    string
 	url, keyRef, games, name, id, root, day                           string
 	value, limit, remaining                                           int
-	kitty, headless, force                                            bool
+	kitty, contrast, headless, force                                  bool
 }
 
 func optionsFor(topic string) *options {
@@ -30,7 +30,7 @@ func optionsFor(topic string) *options {
 		o.StringVar(&o.profile, "profile", "default", "Choose a new profile `name`. Existing profiles are protected.")
 	case "scan", "listen":
 		o.StringVar(&o.profile, "profile", "", "Use profile `name`. Without it, try the default profile, then board settings.")
-	case "night", "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
+	case "dashboard", "night", "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
 		o.StringVar(&o.profile, "profile", "default", "Saved player profile `name`.")
 	}
 	if cmd == "listen" || cmd == "run" || cmd == "model" {
@@ -56,6 +56,10 @@ func optionsFor(topic string) *options {
 		case "skip":
 			o.StringVar(&o.game, "game", "", "Queued or busy game `ID`.")
 		}
+	case "dashboard":
+		o.BoolVar(&o.contrast, "contrast", false, "Use high contrast for text and controls.")
+		o.StringVar(&o.id, "id", "", "Include a local visit `ID` alongside Night Shift checkouts.")
+		fallthrough
 	case "demo":
 		o.BoolVar(&o.kitty, "kitty", false, "Use the pixel banner in a Kitty graphics terminal.")
 	case "config":

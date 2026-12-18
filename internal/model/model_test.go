@@ -236,3 +236,20 @@ func TestConsider(t *testing.T) {
 		s.Close()
 	}
 }
+
+func TestHintsSelection(t *testing.T) {
+	cfg := Config{Profiles: map[string]Profile{"local": fixture("http://localhost"), "other": fixture("https://provider.invalid/private")}, Tasks: map[Task]string{Hints: "local", Planning: "local"}}
+	r, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.routes[Hints].reserve()
+	if r.SelectHints("unknown") || !r.SelectHints("other") || r.Remaining(Hints) != 2 || r.Remaining(Planning) != 1 {
+		t.Fatal("incorrect switch")
+	}
+	r.routes[Hints].reserve()
+	r.routes[Hints].reserve()
+	if !r.SelectHints("local") || r.Remaining(Hints) != 1 || r.SelectHints("other") {
+		t.Fatal("switch reset budgets")
+	}
+}
