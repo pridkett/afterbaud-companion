@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"time"
 
 	"afterbaud-companion/internal/model"
 )
@@ -29,22 +30,26 @@ func modelCommand(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	description, err := r.Describe(model.Task(flags.task))
-	if err != nil {
-		return err
-	}
+	task := model.Task(flags.task)
 	out := output(ctx)
-	fmt.Fprintln(out, out.paint("36", description))
 	if args[0] == "show" {
+		description, err := r.Describe(task)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(out, out.paint("36", description))
 		return nil
 	}
-	fmt.Fprintln(out, out.paint("33", "Sending one synthetic request with the task instructions and fictional data. No board connection."))
-	m, err := r.Measure(ctx, model.Task(flags.task))
-	printMeasurement(out, flags.task, "reported", m, err)
+	target, err := r.CheckTarget(task)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(out, out.paint("1;32", "Model check passed."))
+	fmt.Fprintln(out, out.paint("36", target))
+	m, err := r.Measure(ctx, task)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(out, out.paint("1;32", "Model check passed in "+m.Elapsed.Round(time.Millisecond).String()+"."))
 	return nil
 }
 

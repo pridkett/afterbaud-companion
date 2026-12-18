@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"unicode"
@@ -84,14 +86,23 @@ func (r *Router) complete(ctx context.Context, task Task, instructions string, i
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
+		if r.synthetic {
+			var transportErr *url.Error
+			if errors.As(err, &transportErr) {
+				err = transportErr.Err
+			}
+			return "", errors.New(cleanMessage(err.Error(), key))
+		}
 		return "", errors.New("model request failed")
 	}
 	defer res.Body.Close()
-	if res.StatusCode == http.StatusTooManyRequests {
-		return "", ErrRateLimit
-	}
 	if res.StatusCode != http.StatusOK {
-		return "", errors.New("model endpoint declined request")
+		var detail string
+		if r.synthetic {
+			body, _ := io.ReadAll(io.LimitReader(res.Body, 16<<10))
+			detail = providerMessage(body, key)
+		}
+		return "", statusError(res.StatusCode, detail)
 	}
 	const maxBody = 1 << 20
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxBody+1))
@@ -102,6 +113,15 @@ func (r *Router) complete(ctx context.Context, task Task, instructions string, i
 		return "", ErrReply
 	}
 	text, usage, err := p.parse(task, raw)
+	if err != nil && r.synthetic {
+		var envelope struct{ Error json.RawMessage }
+		if json.Unmarshal(raw, &envelope) == nil && present(envelope.Error) {
+			if detail := providerMessage(envelope.Error, key); detail != "" {
+				return "", fmt.Errorf("HTTP 200 with provider error — %s: %w", detail, ErrReply)
+			}
+		}
+		return "", fmt.Errorf("HTTP 200 but the response did not match the %s API: %w", p.API, ErrReply)
+	}
 	if usage.Input != nil && *usage.Input < 0 || usage.Output != nil && (*usage.Output < 0 || *usage.Output > p.MaxTokens) {
 		return "", ErrReply
 	}

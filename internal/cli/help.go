@@ -221,7 +221,7 @@ func (d display) help(topic string) error {
 			d.line("Location", "Run companion config path.", 16, false)
 		}
 		d.line("[board]", "url and token or token_file", 16, false)
-		d.line("[model]", "url, name and optional key or key_file", 16, false)
+		d.line("[model]", "url, api, name and optional key or key_file", 16, false)
 		d.line("", "Credentials are plaintext. Use chmod 600 on TOML and secret files. Relative secret paths start beside the TOML file. See companion help environment for overrides.", 2, false)
 	}
 	flags := optionsFor(topic)
@@ -259,7 +259,8 @@ func (d display) environment() {
 	d.heading("Board and model")
 	d.line("AFTERBAUD_MCP_URL", "Board /mcp endpoint (board.url). Use HTTPS off loopback.", 26, false)
 	d.line("AFTERBAUD_MCP_TOKEN", "Private player key (board.token or board.token_file).", 26, false)
-	d.line("COMPANION_MODEL_URL", "Full chat completions URL (model.url).", 26, false)
+	d.line("COMPANION_MODEL_URL", "Server address or full endpoint (model.url).", 26, false)
+	d.line("COMPANION_MODEL_API", "Use chat, responses or messages (model.api).", 26, false)
 	d.line("COMPANION_MODEL", "Installed model ID (model.name).", 26, false)
 	d.line("COMPANION_MODEL_KEY", "Optional model credential (model.key or model.key_file). Use a separate key from the board.", 26, false)
 	d.line("COMPANION_MODELS", "Named model profiles JSON file. Takes precedence over single-model settings unless -models selects another file.", 26, false)

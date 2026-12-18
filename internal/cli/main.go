@@ -155,5 +155,7 @@ func diagnostic(out display, args []string, err error) {
 			topic = " " + name
 		}
 	}
-	fmt.Fprintln(out, "Try", out.paint("36", "companion help"+topic))
+	if topic != " model check" {
+		fmt.Fprintln(out, "Try", out.paint("36", "companion help"+topic))
+	}
 }

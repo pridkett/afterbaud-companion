@@ -71,3 +71,61 @@ func TestModelCompare(t *testing.T) {
 		t.Fatal(live)
 	}
 }
+
+func TestModelCheckDiagnostics(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("COMPANION_CONFIG", "")
+	t.Setenv("COMPANION_MODELS", "")
+	t.Setenv("COMPANION_MODEL", "test-model")
+	t.Setenv("COMPANION_MODEL_KEY", "private-key")
+	for _, tc := range []struct {
+		api, path, field, body, want string
+		status                       int
+	}{
+		{"chat", "/v1/chat/completions", "messages", `{"error":{"code":"unknown_model","message":"Model unavailable for private-key\n\u001b[31m"}}`, "HTTP 404 Not Found — Model unavailable for [redacted]", 404},
+		{"responses", "/v1/responses", "input", `{"error":{"message":"Invalid input","type":"invalid_request_error"}}`, "HTTP 400 Bad Request — Invalid input (invalid_request_error)", 400},
+		{"messages", "/v1/messages", "messages", `{"type":"error","error":{"type":"authentication_error","message":"Bad key"}}`, "HTTP 401 Unauthorized — Bad key (authentication_error)", 401},
+		{"responses", "/v1/responses", "input", "Too many requests", "HTTP 429 Too Many Requests — Too many requests", 429},
+		{"chat", "/v1/chat/completions", "messages", `{"error":{"message":"Unknown deployment"}}`, "Unknown deployment", 200},
+	} {
+		t.Run(tc.api+tc.path, func(t *testing.T) {
+			var calls atomic.Int32
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				body, _ := io.ReadAll(r.Body)
+				if r.Method != "POST" || r.URL.Path != tc.path || !strings.Contains(string(body), `"`+tc.field+`":`) {
+					t.Errorf("wrong request to %s", r.URL.Path)
+				}
+				if tc.api == "messages" {
+					if r.Header.Get("x-api-key") != "private-key" || r.Header.Get("anthropic-version") == "" || r.Header.Get("Authorization") != "" {
+						t.Error("wrong Messages authentication")
+					}
+				} else if r.Header.Get("Authorization") != "Bearer private-key" {
+					t.Error("wrong bearer credential")
+				}
+				w.WriteHeader(tc.status)
+				io.WriteString(w, tc.body)
+			}))
+			defer s.Close()
+			t.Setenv("COMPANION_MODEL_URL", s.URL+"/v1/")
+			t.Setenv("COMPANION_MODEL_API", tc.api)
+			var buf strings.Builder
+			out := display{Writer: &buf, width: 80}
+			args := []string{"model", "check"}
+			err := dispatch(t.Context(), args, out)
+			if err == nil || calls.Load() != 1 {
+				t.Fatal("expected exactly one failed request")
+			}
+			diagnostic(out, args, err)
+			got := buf.String()
+			if !strings.Contains(got, "POST "+s.URL+tc.path) || !strings.Contains(got, tc.want) || strings.Count(got, "\n") != 2 {
+				t.Fatal(got)
+			}
+			for _, unwanted := range []string{"private-key", "\033", "expected answer", "legacy", "calls left", "tokens", "Try companion"} {
+				if strings.Contains(got, unwanted) {
+					t.Errorf("unexpected %q in check output", unwanted)
+				}
+			}
+		})
+	}
+}

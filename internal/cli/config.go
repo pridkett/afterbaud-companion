@@ -33,6 +33,7 @@ func configCommand(ctx context.Context, args []string) error {
 		}{
 			{"board.url", "AFTERBAUD_MCP_URL", cfg.BoardURL != ""},
 			{"board.token", "AFTERBAUD_MCP_TOKEN", cfg.BoardKey.Ref() == config.BoardRef},
+			{"model.api", "COMPANION_MODEL_API", cfg.ModelAPI != ""},
 			{"model.url", "COMPANION_MODEL_URL", cfg.ModelURL != ""},
 			{"model.name", "COMPANION_MODEL", cfg.ModelName != ""},
 			{"model.key", "COMPANION_MODEL_KEY", cfg.ModelKey.Ref() == config.ModelRef},

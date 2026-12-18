@@ -59,6 +59,7 @@ type Router struct {
 	routes       map[Task]*route
 	transport    http.RoundTripper
 	observe      func(Usage)
+	synthetic    bool
 	usesBoardKey func(string) bool
 }
 
@@ -108,11 +109,12 @@ func New(cfg Config) (*Router, error) {
 		if p.KeyRef != "" && p.KeyRef != config.ModelRef && !keyPattern.MatchString(p.KeyRef) {
 			return nil, errors.New("use config:model, env:COMPANION_MODEL_KEY or a named COMPANION_MODEL_KEY_* credential")
 		}
-		if p.API == "" {
-			p.API = "chat"
-		}
+		p.Endpoint, p.API = config.ModelEndpoint(p.Endpoint, p.API)
 		if p.API != "chat" && p.API != "messages" && p.API != "responses" {
 			return nil, errors.New("use model api chat, messages or responses")
+		}
+		if pathAPI := config.EndpointAPI(p.Endpoint); pathAPI != "" && pathAPI != p.API {
+			return nil, fmt.Errorf("URL selects %s but API is %s. Use the server base URL or select %s", pathAPI, p.API, pathAPI)
 		}
 		if err := p.ValidateProvider(); err != nil {
 			return nil, err
@@ -155,11 +157,14 @@ func LoadForListen(path string, legacyLimit int) (*Router, error) {
 		if err != nil {
 			return nil, err
 		}
+		if defaults.ModelURL == "" || defaults.ModelName == "" {
+			return nil, errors.New("missing model server or model ID. Run companion init with your player profile to set up a model")
+		}
 		p := Profile{
-			Endpoint: defaults.ModelURL, Model: defaults.ModelName, KeyRef: defaults.ModelKey.Ref(),
+			Endpoint: defaults.ModelURL, API: defaults.ModelAPI, Model: defaults.ModelName, KeyRef: defaults.ModelKey.Ref(),
 			Timeout: "30s", ContextBytes: 64 << 10, MaxTokens: 100, CallBudget: legacyLimit,
 		}
-		return New(Config{Profiles: map[string]Profile{"legacy": p}, Tasks: map[Task]string{Hints: "legacy"}})
+		return New(Config{Profiles: map[string]Profile{"default": p}, Tasks: map[Task]string{Hints: "default"}})
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -196,6 +201,15 @@ func (p *route) reserve() error {
 	}
 	p.left--
 	return nil
+}
+
+// CheckTarget reports the same resolved destination used for the HTTP request.
+func (r *Router) CheckTarget(task Task) (string, error) {
+	p := r.routes[task]
+	if p == nil {
+		return "", errors.New("no profile configured for this model task")
+	}
+	return fmt.Sprintf("POST %s  (%s, %s)", p.Endpoint, p.Model, p.API), nil
 }
 
 func (r *Router) Describe(task Task) (string, error) {

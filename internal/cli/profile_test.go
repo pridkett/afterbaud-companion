@@ -286,8 +286,8 @@ func TestInitHintsModel(t *testing.T) {
 		}
 		return out.String()
 	}
-	got := start(f.url + "\nfirst-key\n1\n9\n4\nhttp://remote.example\n" + server.URL + "\nbad id\nsmall\nfirst-key\nmodel-secret\n")
-	for _, want := range []string{"LLM FOR GAME HINTS", "Ollama", "LM Studio", "OpenAI", "Choose 1 through 4", "HTTPS", "without spaces", "separate model API key", "model check"} {
+	got := start(f.url + "\nfirst-key\n1\n9\n4\nhttp://remote.example\n" + server.URL + "\n1\nbad id\nsmall\nfirst-key\nmodel-secret\n")
+	for _, want := range []string{"LLM FOR GAME HINTS", "Ollama", "LM Studio", "OpenAI", "Choose 1 through 6", "HTTPS", "without spaces", "separate model API key", "model check"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s", want)
 		}
@@ -314,6 +314,18 @@ func TestInitHintsModel(t *testing.T) {
 	}
 	if !strings.Contains(start("3\ngpt-4o-mini\n\nmodel-secret\n"), "needs an API key") {
 		t.Fatal("missing OpenAI key accepted")
+	}
+	for input, target := range map[string]string{
+		"4\nhttps://proxy.example\n2\nexample\nmodel-secret\n":          "https://proxy.example/v1/responses",
+		"4\nhttps://proxy.example/v1/messages\nexample\nmodel-secret\n": "https://proxy.example/v1/messages",
+		"5\nexample\nmodel-secret\n":                                    "https://api.anthropic.com/v1/messages",
+	} {
+		if !strings.Contains(start(input), "POST "+target) {
+			t.Fatal("missing endpoint preview", target)
+		}
+		if got := render(t, []string{"model", "show"}, false, 80); !strings.Contains(got, target) {
+			t.Fatal("preview differed from saved route", target)
+		}
 	}
 	start("1\nllama3.2:3b\n\n")
 	cfg, err := config.Load()

@@ -24,7 +24,7 @@ func (ui setupUI) setupModel(ctx context.Context, player profile.Profile) error 
 		return err
 	}
 	ui.line("", "All player profiles share this model. Setup sends no requests to it.", 2, false)
-	for _, env := range []string{"COMPANION_MODEL_URL", "COMPANION_MODEL"} {
+	for _, env := range []string{"COMPANION_MODEL_URL", "COMPANION_MODEL_API", "COMPANION_MODEL"} {
 		if os.Getenv(env) != "" {
 			ui.line("", env+" overrides the saved setting until you unset it.", 2, false)
 		}
@@ -32,33 +32,35 @@ func (ui setupUI) setupModel(ctx context.Context, player profile.Profile) error 
 	if os.Getenv("COMPANION_MODEL_KEY") != "" {
 		ui.line("", "COMPANION_MODEL_KEY will be used for the selected provider. Unset it to enter a different key.", 2, false)
 	}
-	endpoint, name, err := ui.chooseModel(cfg)
-	if err != nil || endpoint == "" {
+	choice, err := ui.chooseModel(cfg)
+	if err != nil || choice.Endpoint == "" {
 		return err
 	}
-	key, err := ui.modelKey(ctx, player, endpoint)
+	key, err := ui.modelKey(ctx, player, choice)
 	if err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	path, err := config.SaveModel(endpoint, name, key)
+	path, err := config.SaveModel(choice.Endpoint, choice.API, choice.Model, key)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(ui, ui.paint("1;32", "Saved hints model"), name, "in", path)
+	fmt.Fprintln(ui, ui.paint("1;32", "Saved hints model"), choice.Model, "in", path)
 	ui.line("", "Test with one fictional question (may incur a charge)", 2, false)
 	ui.line("", companionCommand()+" model check", 2, true)
 	return nil
 }
 
-func (ui setupUI) chooseModel(cfg config.Defaults) (string, string, error) {
-	providers := []struct{ label, endpoint, hint string }{
-		{"Ollama on this computer", "http://localhost:11434/v1/chat/completions", "Run ollama list and copy a name, for example llama3.2:3b."},
-		{"LM Studio on this computer", "http://localhost:1234/v1/chat/completions", "Copy the model ID from LM Studio's local server."},
-		{"OpenAI", "https://api.openai.com/v1/chat/completions", "Enter a chat model ID, for example gpt-4o-mini."},
-		{"Other OpenAI-compatible server", "", "Use the model ID your server lists, for example local-model."},
+func (ui setupUI) chooseModel(cfg config.Defaults) (model.Profile, error) {
+	providers := []struct{ label, base, api, hint string }{
+		{"Ollama on this computer", "http://localhost:11434", "chat", "Run ollama list and copy a name, for example llama3.2:3b."},
+		{"LM Studio on this computer", "http://localhost:1234", "chat", "Copy the model ID from LM Studio's local server."},
+		{"OpenAI Responses", "https://api.openai.com", "responses", "Enter a model ID available to your OpenAI account."},
+		{"Proxy or custom server", "", "", "Enter the model ID your server lists, for example local-model."},
+		{"Anthropic Messages", "https://api.anthropic.com", "messages", "Enter a Claude model ID available to your Anthropic account."},
+		{"OpenAI Chat Completions", "https://api.openai.com", "chat", "Enter a chat model ID, for example gpt-4o-mini."},
 	}
 	for i, provider := range providers {
 		ui.line(strconv.Itoa(i+1)+".", provider.label, 7, false)
@@ -72,58 +74,88 @@ func (ui setupUI) chooseModel(cfg config.Defaults) (string, string, error) {
 		ui.line("", "Choosing a provider replaces the saved model and its key.", 2, false)
 	}
 	ui.line("Enter", action, 10, false)
-	var endpoint, hint string
-	var err error
+	var choice model.Profile
+	var hint string
 	for {
 		value, err := ui.ask("Provider:", false)
 		if err != nil {
-			return "", "", err
+			return choice, err
 		}
 		if value == "" {
-			return "", "", nil
+			return choice, nil
 		}
 		n, err := strconv.Atoi(value)
 		if err == nil && n >= 1 && n <= len(providers) {
-			endpoint, hint = providers[n-1].endpoint, providers[n-1].hint
+			p := providers[n-1]
+			choice.Endpoint, choice.API, hint = p.base, p.api, p.hint
 			break
 		}
-		ui.line("", "Choose 1 through 4 or press Enter.", 2, false)
+		ui.line("", "Choose 1 through 6 or press Enter.", 2, false)
 	}
 
-	if endpoint == "" {
-		ui.line("", "Enter the full chat URL, for example https://example.org/v1/chat/completions", 2, false)
-		for {
-			endpoint, err = ui.ask("Chat URL:", false)
-			if err != nil {
-				return "", "", err
-			}
-			if err := profile.ValidateEndpoint(endpoint); err != nil {
-				fmt.Fprintln(ui, ui.paint("33", err.Error()))
-				continue
-			}
-			break
+	if choice.Endpoint == "" {
+		var err error
+		choice.Endpoint, choice.API, err = ui.customServer()
+		if err != nil {
+			return choice, err
 		}
-	} else {
-		ui.line("", endpoint, 2, false)
 	}
+	target, _ := config.ModelEndpoint(choice.Endpoint, choice.API)
+	ui.line("", "POST "+target, 2, false)
 	ui.line("", hint, 2, false)
 	for {
 		name, err := ui.ask("Model ID:", false)
 		if err != nil {
-			return "", "", err
+			return choice, err
 		}
 		if model.ValidID(name) {
-			return endpoint, name, nil
+			choice.Model = name
+			return choice, nil
 		}
 		ui.line("", "Enter a model ID without spaces.", 2, false)
 	}
 }
 
-func (ui setupUI) modelKey(ctx context.Context, player profile.Profile, endpoint string) (string, error) {
+func (ui setupUI) customServer() (string, string, error) {
+	ui.line("", "Enter just the server address, for example https://proxy.example.org. Full endpoints also work.", 2, false)
+	for {
+		base, err := ui.ask("Server URL:", false)
+		if err != nil {
+			return "", "", err
+		}
+		if err := profile.ValidateEndpoint(base); err != nil {
+			fmt.Fprintln(ui, ui.paint("33", err.Error()))
+			continue
+		}
+		if api := config.EndpointAPI(base); api != "" {
+			return base, api, nil
+		}
+		ui.line("1.", "OpenAI Chat Completions", 7, false)
+		ui.line("2.", "OpenAI Responses", 7, false)
+		ui.line("3.", "Anthropic Messages", 7, false)
+		for {
+			answer, err := ui.ask("API [1]:", false)
+			if err != nil {
+				return "", "", err
+			}
+			switch answer {
+			case "", "1", "chat":
+				return base, "chat", nil
+			case "2", "responses":
+				return base, "responses", nil
+			case "3", "messages":
+				return base, "messages", nil
+			}
+			ui.line("", "Choose 1, 2 or 3.", 2, false)
+		}
+	}
+}
+
+func (ui setupUI) modelKey(ctx context.Context, player profile.Profile, choice model.Profile) (string, error) {
 	if os.Getenv("COMPANION_MODEL_KEY") != "" {
 		return "", nil
 	}
-	needsKey := (model.Profile{Endpoint: endpoint, API: "chat"}).ValidateProvider() != nil
+	needsKey := choice.ValidateProvider() != nil
 	if needsKey {
 		ui.line("", "Paste your provider's API key. It will be saved in a private plaintext file.", 2, false)
 	} else {
