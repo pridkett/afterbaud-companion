@@ -24,7 +24,7 @@ type fixture struct {
 	listed, permissions atomic.Int32
 }
 
-func boardFixture(t *testing.T, board string) *fixture {
+func boardFixture(t *testing.T, board string, extras ...func(*mcp.Server)) *fixture {
 	t.Helper()
 	f := new(fixture)
 	type obj = map[string]any
@@ -65,6 +65,9 @@ func boardFixture(t *testing.T, board string) *fixture {
 		})
 		for _, name := range []string{"game_custom.look", "game_custom.advise", "game_custom.wait", "pit_open_console", "pit_close_console", "pit_take_turn"} {
 			tool(name, func() obj { t.Errorf("discovery invoked %s", name); return obj{} })
+		}
+		for _, add := range extras {
+			add(server)
 		}
 		return server
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})

@@ -1,0 +1,168 @@
+package cli
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"afterbaud-companion/internal/profile"
+	"afterbaud-companion/internal/service"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func TestHomeTerminal(t *testing.T) {
+	bin := os.Getenv("COMPANION_DASHBOARD_TEST_BIN")
+	if bin == "" {
+		t.Skip("run scripts/check.sh to exercise the built binary")
+	}
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	t.Setenv("XDG_CONFIG_HOME", root)
+	t.Setenv("AFTERBAUD_MCP_TOKEN", "first-key")
+	var starts, leaves, calls atomic.Int32
+	board := boardFixture(t, "north", func(server *mcp.Server) {
+		for name, fields := range bridgeInputs {
+			mcp.AddTool(server, &mcp.Tool{Name: name, InputSchema: inputs(fields)}, func(_ context.Context, _ *mcp.CallToolRequest, in object) (*mcp.CallToolResult, object, error) {
+				switch name {
+				case "afterbaud_companion_register":
+					if in["name"] != "Companion" {
+						t.Error("wrong helper name")
+					}
+					starts.Add(1)
+				case "afterbaud_companion_leave":
+					leaves.Add(1)
+				case "afterbaud_companion_reply":
+					t.Error("unexpected reply")
+				}
+				return nil, object{"version": 1, "instance_id": "one", "lease": "private", "games": []string{"exultimate"}, "renew_seconds": 1, "expires_seconds": 4, "cursor": "1"}, nil
+			})
+		}
+	})
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		io.WriteString(w, `{"choices":[{"message":{"content":"Two steps east."}}]}`)
+	}))
+	defer model.Close()
+	t.Setenv("COMPANION_MODEL", "local-hints")
+	t.Setenv("COMPANION_MODEL_URL", model.URL)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	exercise := func(script string) {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, "agentterm", "run", "--profile", "ansi", "--dir", root, "--out", root, "--env", "HOME="+root, "--env", "XDG_CONFIG_HOME="+root,
+			"--env", "AFTERBAUD_MCP_TOKEN=first-key", "--env", "AFTERBAUD_MCP_URL="+board.url,
+			"--env", "COMPANION_MODEL=local-hints", "--env", "COMPANION_MODEL_URL="+model.URL, "--", bin)
+		cmd.Stdin = strings.NewReader(script)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	exercise(`wait Set up a player profile
+keys d
+wait OFFLINE DEMO
+keys q
+wait GET STARTED
+keys enter
+wait New profile name
+type home
+keys enter
+wait Board URL
+keys enter
+wait Paste player key
+keys enter
+wait Games:
+type 1
+keys enter
+wait Provider:
+keys enter
+wait Start helper as Companion
+expect home
+expect local-hints
+expect Press F2 in graphics mode
+keys t
+wait Charges may apply
+keys n
+wait Test model
+keys t
+wait Charges may apply
+keys y
+wait Press Enter to return
+expect Model check passed
+keys enter
+wait Start helper as Companion
+keys g
+wait game_custom.
+wait Press Enter to return
+expect exultimate
+keys enter
+wait Start helper as Companion
+keys enter
+wait Invite Companion in the game
+expect available
+keys p
+wait Confirm
+keys y
+wait HELPER  /  paused
+keys r
+wait Confirm
+keys y
+wait Invite Companion in the game
+keys s
+wait Confirm
+keys y
+wait Start helper as Companion
+keys enter
+wait Invite Companion in the game
+keys q
+wait-exit
+`)
+	if starts.Load() != 3 || leaves.Load() != 3 || calls.Load() != 1 {
+		t.Fatal("unexpected registrations, departures or model calls", starts.Load(), leaves.Load(), calls.Load())
+	}
+	if state, err := service.Control(ctx, "home", "status"); err != nil || state != "stopped" {
+		t.Fatal(state, err)
+	}
+
+	p, err := profile.Load("home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := profile.Create("default", p); err != nil {
+		t.Fatal(err)
+	}
+	ready := make(chan bool, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- service.Run(ctx, "home", func(ctx context.Context, status func(string)) error {
+			status("available")
+			ready <- true
+			<-ctx.Done()
+			return ctx.Err()
+		})
+	}()
+	await(t, ready)
+	exercise(`wait Start helper as Companion
+expect default
+keys b
+wait Helper keeps running
+expect home
+keys q
+wait-exit
+`)
+	if state, err := service.Control(ctx, "home", "status"); err != nil || state != "available" {
+		t.Fatal("stopped a separate helper", state, err)
+	}
+	if _, err := service.Control(ctx, "home", "stop"); err != nil {
+		t.Fatal(err)
+	}
+	if err := await(t, done); err != nil {
+		t.Fatal(err)
+	}
+}

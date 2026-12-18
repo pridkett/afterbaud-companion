@@ -48,14 +48,14 @@ func probe() bool {
 
 const removeArt = "\x1b_Ga=d,d=i,i=1907,q=2\x1b\\"
 
-func Dashboard(ctx context.Context, profile string, graphics, contrast bool, load func(context.Context) Player) error {
+func Dashboard(ctx context.Context, profile string, graphics, contrast bool, load func(context.Context) Player) (string, error) {
 	in, out := int(os.Stdin.Fd()), int(os.Stdout.Fd())
 	if !term.IsTerminal(in) || !term.IsTerminal(out) {
-		return errors.New("dashboard requires an interactive terminal")
+		return "", errors.New("dashboard requires an interactive terminal")
 	}
 	old, err := term.MakeRaw(in)
 	if err != nil {
-		return err
+		return "", err
 	}
 	d := panel{contrast: contrast}
 	fmt.Print("\x1b[?1049h\x1b[?25l\x1b[?7l")
@@ -65,7 +65,9 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 		}
 		fmt.Print("\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
 		term.Restore(in, old)
-		fmt.Println("Dashboard closed.", d.exit())
+		if d.Home == nil && d.Helper.State != "" {
+			fmt.Println("Dashboard closed.", d.exit())
+		}
 	}()
 	graphics = graphics && probe()
 	art := banner(graphics)
@@ -79,7 +81,7 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 		}
 		w, h, err := term.GetSize(out)
 		if err != nil {
-			return err
+			return "", err
 		}
 		small := w < 80 || h < 24
 		if w != width || h != height {
@@ -89,7 +91,14 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 			width, height = w, h
 			fmt.Print("\x1b[2J\x1b[H")
 			if small {
-				fmt.Print("Resize to 80 x 24   [Q] Detach")
+				quit := "Detach"
+				if d.Home != nil {
+					quit = "Quit"
+					if d.Home.Owned {
+						quit = "Stop helper and quit"
+					}
+				}
+				fmt.Print("Resize to 80 x 24   [Q] " + quit)
 				d.confirm = ""
 			} else {
 				fmt.Print(art)
@@ -109,10 +118,10 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 		}
 		keys, err := read(100)
 		if err == io.EOF {
-			return nil
+			return "", nil
 		}
 		if err != nil {
-			return err
+			return "", err
 		}
 		if strings.Contains(keys, "\x1b") {
 			continue
@@ -123,7 +132,7 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 			}
 			cmd, quit := d.key(k)
 			if quit {
-				return nil
+				return cmd, nil
 			}
 			if cmd != "" {
 				d.notice = "Waiting for helper..."
@@ -139,5 +148,5 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 			}
 		}
 	}
-	return ctx.Err()
+	return "", ctx.Err()
 }

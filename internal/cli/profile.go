@@ -210,7 +210,7 @@ func setup(ctx context.Context, args []string, in io.Reader, writer io.Writer) e
 }
 
 func companionCommand() string {
-	if os.Args[0] == "./bin/companion" || os.Args[0] == "./afterbaud-companion" {
+	if os.Args[0] == "./bin/companion" || os.Args[0] == "./afterbaud-companion" || os.Args[0] == "afterbaud-companion" || os.Args[0] == "./companion" {
 		return os.Args[0]
 	}
 	return "companion"

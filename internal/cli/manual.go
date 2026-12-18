@@ -75,7 +75,7 @@ var pages = map[string]page{
 	},
 	"demo": {
 		"[-kitty]",
-		"Preview sample data offline in an 80 by 24 terminal. This is the default when you start companion without arguments. Keys here only change the preview.",
+		"Preview sample data offline in an 80 by 24 terminal. Keys here only change the preview. Run companion without arguments for your player dashboard.",
 		[]string{"demo", "demo -kitty"},
 	},
 	"config": {

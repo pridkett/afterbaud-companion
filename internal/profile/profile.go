@@ -124,6 +124,29 @@ func Dir() (string, error) {
 	return dir, nil
 }
 
+// Names lists saved profiles in filename order without resolving credentials.
+func Names() ([]string, error) {
+	dir, err := Dir()
+	if err != nil {
+		return nil, err
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, file := range files {
+		name, ok := strings.CutPrefix(file.Name(), "board-")
+		if !ok || !file.Type().IsRegular() {
+			continue
+		}
+		if name, ok = strings.CutSuffix(name, ".json"); ok && validName.MatchString(name) {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
 func path(name string) (string, error) {
 	if !validName.MatchString(name) {
 		return "", errors.New("choose a short profile name containing letters, digits, dots, _ or -")

@@ -51,3 +51,4 @@ SCRIPT
 done
 
 COMPANION_DASHBOARD_TEST_BIN="$tmp/companion" go test -count=1 -v ./testdata/dashboard
+COMPANION_DASHBOARD_TEST_BIN="$tmp/companion" go test -count=1 -v -run '^TestHomeTerminal$' ./internal/cli

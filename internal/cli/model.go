@@ -40,6 +40,17 @@ func modelCommand(ctx context.Context, args []string) error {
 		fmt.Fprintln(out, out.paint("36", description))
 		return nil
 	}
+	if err := checkModel(ctx, r, task); err != nil {
+		return err
+	}
+	if task == model.Hints && flags.models == "" {
+		out.line("", "Run "+companionCommand()+" and press Enter to set up or start your helper.", 2, false)
+	}
+	return nil
+}
+
+func checkModel(ctx context.Context, r *model.Router, task model.Task) error {
+	out := output(ctx)
 	target, err := r.CheckTarget(task)
 	if err != nil {
 		return err
