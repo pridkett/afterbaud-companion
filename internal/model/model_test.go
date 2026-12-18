@@ -219,3 +219,20 @@ func TestConcurrentBudget(t *testing.T) {
 		t.Fatal("concurrent overspend")
 	}
 }
+
+func TestConsider(t *testing.T) {
+	for _, reply := range []string{"YES", "yes", "YES trade", "NO", "walk"} {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			body, _ := io.ReadAll(req.Body)
+			if !strings.Contains(string(body), "coin") {
+				t.Error("missing target")
+			}
+			io.WriteString(w, `{"choices":[{"message":{"content":"`+reply+`"}}]}`)
+		}))
+		r := router(t, fixture(s.URL))
+		if r.Consider(t.Context(), "pickup", Object{Name: "coin"}) != (reply == "YES") {
+			t.Fatal("unexpected proposal decision")
+		}
+		s.Close()
+	}
+}
