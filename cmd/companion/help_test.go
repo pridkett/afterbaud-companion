@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -18,6 +19,16 @@ func render(t *testing.T, args []string, color bool, width int) string {
 		t.Fatalf("%q: %v", args, err)
 	}
 	return b.String()
+}
+
+func TestVersion(t *testing.T) {
+	t.Setenv("COMPANION_CONFIG", filepath.Join(t.TempDir(), "missing.toml"))
+	want := "companion " + version + " " + revision + " " + runtime.GOOS + "/" + runtime.GOARCH + " " + runtime.Version() + "\n"
+	for _, cmd := range []string{"version", "--version"} {
+		if got := render(t, []string{cmd}, true, 80); got != want {
+			t.Errorf("%s: got %q, want %q", cmd, got, want)
+		}
+	}
 }
 
 func TestManualCoverage(t *testing.T) {
