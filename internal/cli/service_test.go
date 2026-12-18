@@ -258,3 +258,87 @@ func TestServiceRequiresCompanionTools(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Drive the actual helper lease, including reply receipts, for questions
+// submitted through the catalog. A direct lookup must never hit the model.
+func TestCatalogPlayerReplies(t *testing.T) {
+	type obj = map[string]any
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("AFTERBAUD_MCP_TOKEN", "board-secret")
+	t.Setenv("COMPANION_MODEL", "fixture")
+	t.Setenv("COMPANION_MODELS", "")
+	t.Setenv("COMPANION_MODEL_KEY", "")
+	var calls atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		raw, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(raw), "161081") || !strings.Contains(string(raw), "Barren Realms Elite") {
+			t.Error("missing strategy stats")
+		}
+		io.WriteString(w, `{"choices":[{"message":{"content":"Keep a reserve."}}]}`)
+	}))
+	defer provider.Close()
+	t.Setenv("COMPANION_MODEL_URL", provider.URL)
+	games := []link.Game{{ID: "bre-native", Prefix: "bre_", Rights: []string{"read"}}, {ID: "lord-native", Prefix: "lord_", Rights: []string{"read"}}}
+	server := mcp.NewServer(&mcp.Implementation{Name: "board", Version: "1"}, nil)
+	replies := make(chan string, 5)
+	for _, name := range []string{"afterbaud_get_permissions", "afterbaud_list_games", "bre_companion_stats", "lord_companion_stats", "afterbaud_companion_register", "afterbaud_companion_sync", "afterbaud_companion_leave", "afterbaud_companion_reply"} {
+		spec := &mcp.Tool{Name: name}
+		if fields, ok := bridgeInputs[name]; ok {
+			spec.InputSchema = inputs(fields)
+		}
+		mcp.AddTool(server, spec, func(_ context.Context, _ *mcp.CallToolRequest, in obj) (*mcp.CallToolResult, obj, error) {
+			out := obj{"version": 1, "instance_id": "one", "lease": "private", "games": []string{"bre-native", "lord-native"}, "renew_seconds": 1, "expires_seconds": 5, "cursor": "0"}
+			switch name {
+			case "afterbaud_get_permissions", "afterbaud_list_games":
+				out = obj{"board_id": "board", "account_id": "user", "games": games}
+			case "bre_companion_stats":
+				out = obj{"gold": 161081, "bank": 0}
+			case "lord_companion_stats":
+				out = obj{"xp": 765}
+			case "afterbaud_companion_sync":
+				out["cursor"] = in["cursor"]
+				if in["status"] == "available" {
+					var game, text, id string
+					switch in["cursor"] {
+					case "0":
+						game, text, id = "bre-native", "how much money do I have?", "1"
+					case "1":
+						game, text, id = "lord-native", "how many XP do I have?", "2"
+					case "2":
+						game, text, id = "bre-native", "What should I buy?", "3"
+					}
+					if id != "" {
+						out["cursor"] = id
+						out["events"] = []obj{{"kind": "question", "cursor": id, "mode": "tips", "question_id": id, "text": text, "game": game, "invite": "invite-" + id, "generation": 1, "ttl_seconds": 30}}
+					}
+				}
+			case "afterbaud_companion_reply":
+				replies <- fmt.Sprint(in["text"])
+				out = obj{"version": 1, "reply_id": in["reply_id"], "question_id": in["question_id"], "receipt": "r"}
+			}
+			return nil, out, nil
+		})
+	}
+	board := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+	defer board.Close()
+	if err := profile.Create("home", profile.Profile{Endpoint: board.URL, KeyRef: "env:AFTERBAUD_MCP_TOKEN", BoardID: "board", AccountID: "user", Games: []string{"bre-native", "lord-native"}}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- run(ctx, []string{"run", "-profile", "home"}) }()
+	for _, want := range []string{"161081 on hand", "765", "Keep a reserve."} {
+		got := await(t, replies)
+		if !strings.Contains(got, want) {
+			t.Fatalf("want %s, got %s", want, got)
+		}
+	}
+	cancel()
+	await(t, done)
+	if calls.Load() != 1 {
+		t.Fatal("unexpected model calls", calls.Load())
+	}
+}

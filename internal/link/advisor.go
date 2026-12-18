@@ -52,8 +52,11 @@ func (b *Board) advisor(game string) (string, error) {
 // Fetch the full visible page before inference and recheck before posting.
 // A missing seat or ambiguous receipt stops the run, with no automatic replay.
 func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit int, notice func(string)) error {
-	limit = min(limit, m.Remaining(model.Hints))
-	if limit < 1 {
+	remaining := m.Remaining(model.Hints)
+	if remaining > 0 && (limit == 0 || remaining < limit) {
+		limit = remaining
+	}
+	if remaining == 0 {
 		return model.ErrBudget
 	}
 	m = m.WithBoardKey(b.UsesKey)
@@ -74,15 +77,18 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 		return err
 	}
 	notice("Listening for /ask. Press Ctrl+C to stop.")
-	for limit > 0 {
+	for unlimited := limit == 0; unlimited || limit > 0; {
 		if p.eligible() {
 			skill, err := b.Skill(ctx, game)
 			if err != nil {
 				return err
 			}
-			before := m.Remaining(model.Hints)
+			p.Stats = nil
+			before := m.Calls(model.Hints)
 			tip, err := m.GuidedHint(ctx, family, p.Scene, skill, limit)
-			limit -= before - m.Remaining(model.Hints)
+			if !unlimited {
+				limit -= m.Calls(model.Hints) - before
+			}
 			if err != nil {
 				return err
 			}
@@ -103,7 +109,7 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 					return errors.New("tip unconfirmed. Check the game before restarting")
 				}
 				notice("Private tip acknowledged.")
-				if limit == 0 {
+				if !unlimited && limit == 0 {
 					break
 				}
 				p, err = read()

@@ -12,10 +12,9 @@ requests until you choose an action.
 2. With the helper stopped, use **I** to set up or change your hints model.
    **G** scans game access. **T** then **Y** tests the model with one
    fictional question that may incur charges.
-3. Press **Enter** to start the helper named **Companion**. Leave this
-   window open. When the helper is available, invite it from your game.
-   Press **J** on Live Link to see [each game's shortcut](GAMES.md).
-   Cycling instructions does not change the games selected for the helper.
+3. Use **Up/Down** and **Enter** to listen for one game. Leave this
+   window open and use the [in-game shortcut](GAMES.md). The last reply
+   line identifies whether the model was used without displaying your question.
 4. **S** then **Y** stops the helper and returns to the start screen.
    **Q** quits and stops a helper started here. If you opened the
    dashboard on an existing helper, **Q** leaves that helper running.

@@ -26,6 +26,7 @@ type Helper struct {
 	Name    string
 	Model   *model.Router
 	gate    retryGate
+	OnReply func(string)
 }
 
 type leaseRef struct {
@@ -162,7 +163,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 		if active != nil {
 			select {
 			case <-active.done:
-				answer, accepted := active.answer, active.accepted
+				answer, accepted, source := active.answer, active.accepted, active.source
 				q := active.q
 				active.cancel()
 				active = nil
@@ -175,7 +176,14 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 					}
 					// A withdrawn question can race delivery. Discard that
 					// answer and let sync validate the lease for other invites.
-					if err := b.deliver(ctx, ref, q, answer, accepted); err != nil && !errors.Is(err, errDeclined) {
+					err := b.deliver(ctx, ref, q, answer, accepted)
+					if h.OnReply != nil && q.Task == nil {
+						if err != nil {
+							source = "Board did not confirm delivery"
+						}
+						h.OnReply(source)
+					}
+					if err != nil && !errors.Is(err, errDeclined) {
 						return err
 					}
 				}
@@ -252,6 +260,7 @@ type job struct {
 	cancel   context.CancelFunc
 	done     chan struct{}
 	answer   string
+	source   string
 	accepted bool
 }
 
@@ -269,19 +278,42 @@ func (b *Board) startHint(ctx context.Context, r *model.Router, q question) *job
 			return
 		}
 		scene := q.Scene
+		scene.Stats = nil
 		scene.Question = q.Text
 		if scene.Panel == "" {
 			// Board questions and older doors can both lack a scene.
 			// Never assume a location or forward panel-less objects.
 			scene = model.Scene{Question: q.Text, Panel: "private question"}
 		}
+		// Keep the older local stat shortcut only for workers without a skill.
+		// A skill-enabled question always reaches the model and its tools.
+		if b.gameTool(q.Game, skillTool) == "" {
+			if reply := b.playerAdvice(ctx, q.Game, &scene); reply != "" {
+				j.source = "Player stats / no model call"
+				if len(scene.Stats) == 0 {
+					j.source = "Stats unavailable / no model call"
+				}
+				j.answer = reply
+				return
+			}
+		}
 		skill, err := b.Skill(ctx, q.Game)
 		if err != nil {
+			j.source = "Game skill unavailable"
 			return
 		}
+		j.source = "Model error"
 		answer, err := r.GuidedHint(ctx, q.Game, scene, skill, r.Remaining(model.Hints))
 		if err == nil {
+			j.source = "Model reply"
+			if len(scene.Stats) > 0 {
+				j.source = "Model reply with player stats"
+			}
 			j.answer = answer
+		} else if errors.Is(err, context.DeadlineExceeded) {
+			j.answer = "Model timed out. Check the model endpoint with companion model check."
+		} else {
+			j.answer = "Model request failed. Run companion model check for endpoint details."
 		}
 	}()
 	return j

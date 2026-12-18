@@ -162,7 +162,7 @@ Each request includes task instructions, model ID and token cap.
 
 | Task | Live data sent to the chosen endpoint |
 | --- | --- |
-| hints | Submitted question, public game title, visible panel, object names, verbs, relative coordinates, approved tool definitions and requested game readings or rules |
+| hints | Submitted question, public game title, visible panel, live counters, object names, verbs, relative coordinates, approved tool definitions and requested game readings or rules |
 | planning | Game, goal, numeric stats and adapter-supplied options |
 | summaries | Game, outcome and counts of turns and actions |
 
@@ -188,7 +188,7 @@ To use the TOML credential at the same endpoint, set `key_ref` to
   to 120 characters and summaries must fit in 240 UTF-8 bytes.
 - One run shares a call budget across tasks using the same named profile.
   Failed attempts, timeouts and discarded answers count. A restart resets
-  the counter. The listener also honors `-limit` (default 10). Waiting costs
+  the counter. Default hints have no call cap. Set `listen -limit N` or a named profile budget to cap requests. Waiting costs
   zero model calls.
 - Planning accepts only an index into the supplied list. Chat returns a
   decimal index. Native APIs must return one `choose_option` call with a

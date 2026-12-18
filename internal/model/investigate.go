@@ -64,7 +64,7 @@ func (r *Router) investigate(ctx context.Context, instructions string, scene Sce
 	seen := map[string]bool{}
 	for round := 0; ; round++ {
 		var call *hintCall
-		if round < min(3, limit-1) && len(remaining) > 0 && r.Remaining(Hints) > 1 {
+		if round < min(3, limit-1) && len(remaining) > 0 {
 			call = &hintCall{}
 			body["tools"] = definitions(p.API, remaining)
 			if p.API == "messages" {

@@ -156,9 +156,16 @@ wait-exit
 			}
 			Tools []struct{ Function struct{ Name string } }
 		}
-		if json.Unmarshal(raw, &chat) != nil || len(chat.Messages) < 2 || !strings.Contains(chat.Messages[0].Content, "Barren Realms Elite") || chat.Messages[1].Content != `{"question":"how much money do I have?","panel":"private question"}` {
+		if json.Unmarshal(raw, &chat) != nil || len(chat.Messages) < 2 || !strings.Contains(chat.Messages[0].Content, "Barren Realms Elite") {
 			t.Error("missing BRE role or incorrect question")
 			return
+		}
+		var scene struct {
+			Question, Panel string
+			Objects         []struct{ Name, Action string }
+		}
+		if json.Unmarshal([]byte(chat.Messages[1].Content), &scene) != nil || scene.Question != "how much money do I have?" || scene.Panel != "Realm menu" || len(scene.Objects) != 5 || scene.Objects[0].Name != "gold" || scene.Objects[0].Action != "100000" {
+			t.Error("missing current realm counters")
 		}
 		for _, secret := range []string{f.token, "Example", "Private news marker", "draft-secret", "open_console", "read_messages", "start_realm_turn"} {
 			if bytes.Contains(raw, []byte(secret)) {
@@ -166,7 +173,7 @@ wait-exit
 			}
 		}
 		if round == 1 {
-			if len(chat.Tools) != 3 || chat.Tools[0].Function.Name != "get_realm_balances" || bytes.Contains(raw, []byte("100000")) {
+			if len(chat.Tools) != 3 || chat.Tools[0].Function.Name != "get_realm_balances" || bytes.Contains(raw, []byte("gold_on_hand")) {
 				t.Error("missing tools or prefetched data")
 			}
 			fmt.Fprint(w, `{"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"type":"function","id":"funds","function":{"name":"get_realm_balances","arguments":"{}"}}]}}]}`)

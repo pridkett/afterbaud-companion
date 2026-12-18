@@ -2,26 +2,24 @@ package deck
 
 import "fmt"
 
-// Changing the guide only changes instructions. The helper still serves
-// every game selected in the player's profile.
 func gameGuide(games []string, page int) (string, string) {
 	if len(games) == 0 {
 		return "", ""
 	}
 	index := page % len(games)
 	name := games[index]
-	hint := "Press A on the board's Door games menu where offered."
+	hint := "Look for Ask a private companion on the board."
 	switch name {
 	case "exultimate":
 		name, hint = "Exultimate", "Press F2 in graphics mode."
 	case "thepit", "thepit-go":
 		name, hint = "The PIT!", "Press ? in town or during a monster fight."
 	case "lord-native":
-		name, hint = "LORD", "Use ! in town, forest or inn if Ask companion appears."
+		name, hint = "LORD", "O then L. Press ! in town, forest or inn."
 	case "usurper-go":
 		name, hint = "Usurper", "Press / on Main Street."
 	case "bre-native":
-		name, hint = "Barren Realms Elite", "Use ! on Play Game when [!] Ask companion appears."
+		name, hint = "Barren Realms Elite", "O then B. Press ! at realm, Operations or Spending."
 	case "sre":
 		name, hint = "Solar Realms Elite", "Press ! in the Galaxy Menu or Government Spending."
 	case "tradewars-go":
@@ -30,9 +28,6 @@ func gameGuide(games []string, page int) (string, string) {
 		name, hint = "The Realms", "Press ! in the graphical adventure hub."
 	case "kitty-planets":
 		name, hint = "Kitty Planets", "Use the separate listen command for /ask. See companion help listen."
-	}
-	if len(games) > 1 {
-		name = fmt.Sprintf("%d/%d   %-26s [J] Next game", index+1, len(games), clip(name, 25))
 	}
 	return name, hint
 }
@@ -81,34 +76,57 @@ func (d panel) homeFrame(row func(int, int, string)) {
 		}
 	}
 	if d.tab == 0 && d.confirm != "model" {
-		game, guide := gameGuide(h.Games, d.page)
+		game, guide := gameGuide(h.Games, 0)
 		switch d.Helper.State {
 		case "stopped":
-			row(21, dim, "")
-			row(13, white, "GAME GUIDE     "+game)
-			row(15, white, "HINTS MODEL    "+h.Model)
-			if h.Model == "" {
-				row(15, peach, "HINTS MODEL    Setup needed")
-				row(17, mint, "[Enter] Set up your hints model")
-			} else {
-				row(17, mint, "[Enter] Start helper as Companion")
-			}
 			if h.Owned {
-				row(17, mint, "Starting Companion...")
+				row(13, mint, "Connecting to "+game+"...")
+				return
 			}
-			row(18, white, "Once available, look for the invite option in the game.")
-			row(19, lilac, guide)
+			for y := 12; y <= 21; y++ {
+				row(y, dim, "")
+			}
+			row(11, rose, fmt.Sprintf("SELECT A GAME    %d / %d    Up or Down to move", d.game+1, len(h.Games)))
+			start := max(0, d.game-5)
+			for i := start; i < min(start+6, len(h.Games)); i++ {
+				name, _ := gameGuide(h.Games, i)
+				label := fmt.Sprintf("%-26s  %s", clip(name, 26), h.Games[i])
+				if i == d.game {
+					row(12+i-start, mint, "> "+label)
+				} else {
+					row(12+i-start, white, "  "+label)
+				}
+			}
+			_, guide = gameGuide(h.Games, d.game)
+			row(18, lilac, guide)
+			row(19, white, "Model   "+h.Model)
+			row(20, mint, "[Enter] Listen for this game")
+			if len(h.Games) > 0 && (h.Games[d.game] == "bre-native" || h.Games[d.game] == "lord-native") {
+				row(21, dim, "Strategy questions share player stats with the model.")
+			}
+			if len(h.Games) == 0 || h.Model == "" {
+				row(20, mint, "[Enter] Set up your hints model and games")
+			}
 			if h.ModelProblem != "" {
 				row(21, peach, h.ModelProblem)
 			}
 		case "available":
-			row(13, mint, "Invite your helper when the game offers a shortcut.")
 			if h.Owned {
-				row(13, mint, "Invite Companion in the game when the shortcut is shown.")
+				row(13, mint, "Listening for "+game)
+				row(18, white, "Afterbaud Games   /   same player account")
+				row(19, lilac, guide)
+				row(21, dim, "[S] Stop to choose another game")
+				if h.LastReply != nil {
+					if last := h.LastReply(); last != "" {
+						row(21, mint, last)
+					}
+				}
+			} else {
+				row(13, mint, "Listening for private questions")
+				row(18, white, "Use Ask companion inside your game.")
+				row(19, lilac, "")
+				row(21, dim, "")
 			}
-			row(21, dim, "No shortcut? Try A on the board's Door games menu.")
-			row(18, white, "GAME GUIDE     "+game)
-			row(19, lilac, guide)
 		case "away (reconnecting)":
 			row(13, peach, "Reconnecting. Check that your board is running and your key is valid.")
 		case "away (budget exhausted)":

@@ -91,7 +91,10 @@ func TestHomeFrames(t *testing.T) {
 		t.Fatal("Enter should set up a missing model")
 	}
 	d.Home.Model = "example"
-	d.key('j')
+	d.key(14)
+	if action, quit := d.key('\r'); !quit || action != "start:thepit" {
+		t.Fatal(action)
+	}
 	if text := frameText(); !strings.Contains(text, "The PIT!") || !strings.Contains(text, "Press ?") {
 		t.Fatal("next game shortcut missing")
 	}

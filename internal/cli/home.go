@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
+	"sync/atomic"
+	"time"
 
 	"afterbaud-companion/internal/deck"
 	"afterbaud-companion/internal/link"
@@ -54,6 +57,11 @@ func home(ctx context.Context) error {
 		action, err := homeScreen(ctx, h, p)
 		if err != nil || action == "" {
 			return err
+		}
+		if id, ok := strings.CutPrefix(action, "start:"); ok && slices.Contains(p.Games, id) {
+			h.Games = []string{id}
+			p.Games = h.Games
+			action = "start"
 		}
 		switch action {
 		case "next":
@@ -132,7 +140,9 @@ func runHere(ctx context.Context, h deck.Home, p profile.Profile, router *model.
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	h.Owned = true
-	helper := link.Helper{Profile: p, Name: "Companion", Model: router}
+	var last atomic.Value
+	h.LastReply = func() string { v, _ := last.Load().(string); return v }
+	helper := link.Helper{Profile: p, Name: "Companion", Model: router, OnReply: func(source string) { last.Store(time.Now().Format("15:04:05") + "   " + source) }}
 	done := make(chan error, 1)
 	go func() {
 		done <- service.RunWithModels(ctx, h.Profile, helper.Serve, router)

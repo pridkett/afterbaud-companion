@@ -170,7 +170,7 @@ func TestPrivatePairing(t *testing.T) {
 	}
 	check(id, "Check the arena.")
 	t.Logf("replacement question took %s, %d MCP requests, %d bytes up / %d down across both listeners", time.Since(start).Round(time.Millisecond), f.requests.Load()-req, f.inBytes.Load()-in, f.outBytes.Load()-out)
-	check(ask(), "Unable")
+	check(ask(), "Model request failed")
 	if calls.Load() != 3 || unexpected.Load() != 0 || f.replies.Load() != 2 {
 		t.Fatalf("calls %d foreign %d accepted %d", calls.Load(), unexpected.Load(), f.replies.Load())
 	}

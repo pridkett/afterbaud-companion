@@ -58,9 +58,9 @@ companion play -profile home -game bre-native -character Example \
 [checkout](REPORT.md) omits strategy and purchases. Use `-file` to
 submit after confirmed closure. Retry delivery separately from play.
 
-With a helper available, press `!` at the ANSI realm menu to ask a
-private question. Escape cancels a draft. The terminal sends the
-submitted text without a screen or realm sheet. The model can ask
+With a helper available, press `!` at the realm menu, Operations or
+Spending to ask a private question. Escape cancels a draft. The
+terminal includes live gold, bank, food, regions and turns. The model can ask
 Afterbaud for specific data through these read-only BRE tools.
 
 | Tool | What the model receives |
