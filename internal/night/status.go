@@ -28,8 +28,9 @@ type Job struct {
 	Attempts                          int
 	RetryAt                           time.Time
 	// A crash reserves the entire possible planning charge.
-	Reserved int
-	Resume   bool // distinguish saved-game objectives in the dashboard
+	Reserved  int
+	DraftHold bool // no ship ID in the shared projection
+	Resume    bool // distinguish saved-game objectives in the dashboard
 }
 
 func (j Job) waiting() bool { return j.State == "queued" || j.State == "busy" }

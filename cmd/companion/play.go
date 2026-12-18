@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 
 	"afterbaud-companion/internal/link"
@@ -25,6 +26,14 @@ func playOptions(o *shift.Options) *options {
 	flags.StringVar(&opts.models, "models", "", "Planning profiles JSON `file`. Overrides COMPANION_MODELS.")
 	flags.StringVar(&o.Game, "game", "", "enabled installation ID")
 	flags.StringVar(&o.Character, "character", "", "exact in-game name (board alias for a new PIT! fighter)")
+	flags.Func("hold-ship", "draft one free hold for this owned Kitty Planets ship `ID` in an empty draft, without submitting", func(raw string) error {
+		id, err := strconv.Atoi(raw)
+		if err != nil || id <= 0 {
+			return errors.New("use a positive ship ID")
+		}
+		o.HoldShip = id
+		return nil
+	})
 	flags.StringVar(&o.Galaxy, "galaxy", "", "exact SRE galaxy name")
 	flags.IntVar(&o.FoodPlanetCredits, "food-planet-credits", 0, "allow one SRE food planet in saved phase 11 up to this many credits")
 	flags.BoolVar(&o.Create, "create", false, "allow entry that registers a character")

@@ -26,6 +26,11 @@ Set `-models models.json` on the night command or set
 `COMPANION_MODELS`. The [planning route](MODELS.md) also caps total calls
 across jobs. A crashed job reserves its full remaining allowance.
 
+For [Kitty Planets](PLANETS.md), use the exact captain name. A survey
+leaves orders alone. Adding `-hold-ship` and an owned ship ID authorizes
+one free draft hold in an empty draft on **each scheduled run**.
+Review the ship ID and draft before submitting in the door.
+
 ## Preview and launch
 
 ```sh

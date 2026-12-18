@@ -64,6 +64,11 @@ func project(p profile.Profile, status night.Status, pinned string) deck.Player 
 		switch j.Game {
 		case "thepit", "thepit-go":
 			goal = "fight trainee, bank gold"
+		case "kitty-planets":
+			goal = "survey captain"
+			if j.DraftHold {
+				goal = "draft one hold, no submit"
+			}
 		case "sre":
 			goal = "inspect or buy food planet"
 		case "exultimate":

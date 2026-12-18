@@ -30,7 +30,7 @@ type Board interface {
 type Options struct {
 	Trade                                     TradeOptions
 	Game, Character, Galaxy                   string
-	FoodPlanetCredits                         int
+	FoodPlanetCredits, HoldShip               int
 	Create, Resume, Heal, File, Deterministic bool
 	BuyRegion                                 bool
 	Started                                   func(id string) error
@@ -55,6 +55,9 @@ func register(id string, a adapter) {
 func (o Options) Validate() error {
 	if (games[o.Game] == nil && jobs[o.Game] == nil) || strings.TrimSpace(o.Character) == "" {
 		return errors.New("choose a supported -game and exact -character")
+	}
+	if o.HoldShip < 0 || o.HoldShip > 0 && o.Game != planetsID {
+		return errors.New("-hold-ship requires a positive ship ID and -game kitty-planets")
 	}
 	if o.Game == "tradewars-go" {
 		if err := o.validateTrade(); err != nil {
@@ -151,6 +154,9 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	var empty Result
 	family := familyFor(b, o.Game)
 	if family == "" {
+		if o.Game == planetsID {
+			return empty, errors.New("Kitty Planets requires compatible report and draft_hold tools. Check Player grants and update the worker before retrying")
+		}
 		return empty, errors.New("unsupported game or schema drift. Check companion scan")
 	}
 	// Validate family-specific permissions while preserving the actual
