@@ -96,6 +96,8 @@ func TestTaskRouting(t *testing.T) {
 }
 
 func TestNoFallback(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("COMPANION_CONFIG", "")
 	var calls atomic.Int32
 	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls.Add(1) }))
 	defer other.Close()

@@ -64,7 +64,7 @@ func connectProfile(ctx context.Context, p profile.Profile, retry *retryGate) (*
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
-	key, err := profile.Secret(ctx, p.KeyRef)
+	key, err := profile.EndpointSecret(ctx, p.KeyRef, p.Endpoint)
 	if err != nil {
 		return nil, err
 	}
