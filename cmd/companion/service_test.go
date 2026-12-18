@@ -109,14 +109,21 @@ func TestService(t *testing.T) {
 		id := check(in)
 		cursor, question := "1", "q"+id
 		if id == "3" && rejected.Load() {
-			cursor, question = "2", "replacement"
+			cursor, question = "3", "replacement"
 		}
 		result := update(id, cursor)
-		if in["cursor"] == "0" || (cursor == "2" && in["cursor"] == "1") {
+		if in["cursor"] == "0" || (cursor == "3" && in["cursor"] == "1") {
 			if in["status"] != "available" {
 				t.Error("wrong initial status")
 			}
 			result["events"] = []obj{{"kind": "question", "cursor": cursor, "mode": "tips", "question_id": question, "text": "Where is the lantern?", "game": "pit", "invite": "invite-" + id, "generation": 2, "ttl_seconds": 30, "context": obj{"transcript": "secret-chat", "objects": []obj{{"name": "secret-object"}}}}}
+			// A second terminal asks during the same poll and then
+			// withdraws before the first request finishes. Only the first
+			// cursor can be acknowledged or sent to the model.
+			if id == "3" && in["cursor"] == "0" {
+				result["cursor"] = "2"
+				result["events"] = append(result["events"].([]obj), obj{"kind": "question", "cursor": "2", "mode": "tips", "question_id": "withdrawn", "text": "secret-withdrawn", "game": "pit", "invite": "second", "generation": 1, "ttl_seconds": 30})
+			}
 		} else if id == "3" && in["status"] == "away" {
 			if len(left) != 0 {
 				t.Error("the final tip was discarded before the game could poll")
