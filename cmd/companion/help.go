@@ -121,7 +121,7 @@ func (d display) line(label, body string, indent int, shell bool) {
 var indexLabels = map[string]string{
 	"demo": "Offline dashboard", "config": "Local settings", "scan": "Check game access",
 	"init": "Save a player profile", "model": "Check a model route",
-	"night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
+	"feedback": "Fetch SysOp activity", "night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
 	"status": "Check helper state", "pause": "Suspend the helper", "resume": "Reconnect the helper", "stop": "End the helper",
 	"notebook": "Player notes and goals", "journal": "Check pending actions", "report": "Review a game report", "outbox": "Verify report delivery",
 }
@@ -143,12 +143,11 @@ func (d display) commandRows(names []string) {
 func (d display) overview() {
 	d.title("")
 	d.line("", "companion [--color=auto|always|never] COMMAND [options]", 2, false)
-	d.line("", "companion help COMMAND [ACTION] or companion COMMAND --help", 2, false)
 	for _, group := range groups {
 		fmt.Fprintln(d, d.paint("1;35", strings.ToUpper(group.title)))
 		d.commandRows(group.names)
 	}
-	d.line("Guides", "companion help start | environment | all", 14, false)
+	d.line("Guides", "companion help COMMAND [ACTION] | start | environment | all", 14, false)
 }
 
 func (d display) help(topic string) error {
@@ -258,6 +257,9 @@ func (d display) environment() {
 	d.line("COMPANION_MODEL", "Installed model ID (model.name).", 26, false)
 	d.line("COMPANION_MODEL_KEY", "Optional model credential (model.key or model.key_file). Use a separate key from the board.", 26, false)
 	d.line("COMPANION_MODELS", "Named model profiles JSON file. Takes precedence over single-model settings unless -models selects another file.", 26, false)
+	d.heading("SysOp process only")
+	d.line("AFTERBAUD_SYSOP_URL", "Board /mcp endpoint for feedback fetch.", 26, false)
+	d.line("AFTERBAUD_SYSOP_TOKEN", "Key limited to @board admin-read. Keep separate from player and model settings.", 26, false)
 	d.heading("Color")
 	d.line("NO_COLOR", "Set a nonempty value to disable automatic colors. Pipes and TERM=dumb also use plain text.", 18, false)
 	d.line("--color", "Before the command choose auto, always or never. --no-color means never. The fullscreen demo has its own graphics.", 18, false)

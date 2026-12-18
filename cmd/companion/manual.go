@@ -13,10 +13,11 @@ var groups = []struct {
 }{
 	{"Get started", []string{"demo", "config", "scan", "init", "model"}},
 	{"Play and private questions", []string{"play", "night", "run", "listen", "status", "pause", "resume", "stop"}},
-	{"Notes and checkouts", []string{"notebook", "journal", "report", "outbox"}},
+	{"Notes and feedback", []string{"notebook", "journal", "report", "outbox", "feedback"}},
 }
 
 var children = map[string][]string{
+	"feedback": {"fetch"},
 	"night":    {"preview", "once", "watch", "status", "pause", "resume", "skip"},
 	"config":   {"init", "path"},
 	"model":    {"show", "check"},
@@ -26,6 +27,16 @@ var children = map[string][]string{
 }
 
 var pages = map[string]page{
+	"feedback": {
+		"fetch [options]",
+		"Collect cross-player activity in a separate SysOp process. Keep raw reports private and untrusted. Never run with the player environment.",
+		[]string{"help feedback fetch"},
+	},
+	"feedback fetch": {
+		"-root DIR [-day YYYY-MM-DD]",
+		"Read board activity for missing and partial reports. Supply AFTERBAUD_SYSOP_URL and AFTERBAUD_SYSOP_TOKEN with only @board admin-read. The private snapshot replaces the previous batch. Failed days stay pending. No Markdown is written.",
+		[]string{"feedback fetch -root /srv/feedback", "feedback fetch -root /srv/feedback -day 2026-12-02"},
+	},
 	"night":         {"ACTION [options]", "Run a local Night Shift. Use a JSON list of argument lists, one per game. Check companion help play for job flags. Keep -profile and -models outside the file.", []string{"night preview -plan night.json", "night status"}},
 	"night preview": {"-plan FILE [options]", "Review objectives, permissions and price limits offline. Each job needs -deterministic or planning limits. See docs/NIGHT.md for a sample.", []string{"night preview -plan night.json"}},
 	"night once":    {"-plan FILE [options]", "Play pending jobs now. The first plan locks this board day. Repeating it never replays a started visit.", []string{"night once -plan night.json"}},

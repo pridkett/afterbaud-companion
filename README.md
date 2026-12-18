@@ -18,6 +18,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
 | `companion status`, `pause`, `resume`, `stop` | Inspect and control the service locally. |
 | `companion report`, `companion outbox` | [Preview, approve, send and reconcile player checkouts](docs/REPORT.md). |
+| `companion feedback fetch` | [Collect board activity](docs/FEEDBACK.md) with a dedicated read-only SysOp key. |
 | `companion journal` | Review [recent receipts and pending game actions](docs/JOURNAL.md) offline. |
 | `companion listen` | A foreground, tips-only listener for Exultimate or Kitty Planets. It waits for a submitted question, asks a configured model and delivers the answer privately. |
 

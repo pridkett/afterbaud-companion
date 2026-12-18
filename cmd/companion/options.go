@@ -14,7 +14,7 @@ type options struct {
 	*flag.FlagSet
 	profile, models, task, game, character, galaxy, out, dial, reason string
 	plan, at, zone                                                    string
-	url, keyRef, games, name, id                                      string
+	url, keyRef, games, name, id, root, day                           string
 	value, limit, remaining                                           int
 	kitty, headless, force                                            bool
 }
@@ -37,6 +37,11 @@ func optionsFor(topic string) *options {
 		o.StringVar(&o.models, "models", "", "Model profiles JSON `file`. Overrides COMPANION_MODELS and the single hints model.")
 	}
 	switch cmd {
+	case "feedback":
+		if action == "fetch" {
+			o.StringVar(&o.root, "root", "", "Absolute private SysOp `directory` for one board. Required.")
+			o.StringVar(&o.day, "day", "", "Refresh a single `date` (YYYY-MM-DD) within 30 board dates.")
+		}
 	case "night":
 		switch action {
 		case "preview", "once", "watch":
