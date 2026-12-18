@@ -152,3 +152,34 @@ func TestRejectUnsafeSettings(t *testing.T) {
 		t.Fatal("accepted public settings")
 	}
 }
+
+func TestRotatedKeysStayAtTheirConfiguredURLs(t *testing.T) {
+	home := isolate(t)
+	path := filepath.Join(home, "config.toml")
+	t.Setenv("COMPANION_CONFIG", path)
+	const original = "https://first.example/api"
+	const other = "https://second.example/api"
+	if err := os.WriteFile(path, []byte("[board]\nurl = \""+original+"\"\n[model]\nurl = \""+original+"\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("COMPANION_MODEL_KEY", "rotated-model")
+	t.Setenv("AFTERBAUD_MCP_TOKEN", "rotated-board")
+	for _, pair := range [][2]string{{original, other}, {other, original}} {
+		if pair[0] == other {
+			t.Setenv("COMPANION_MODEL_URL", other)
+			t.Setenv("AFTERBAUD_MCP_URL", other)
+		}
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for c, want := range map[Credential]string{cfg.BoardKey: "rotated-board", cfg.ModelKey: "rotated-model"} {
+			if got, err := c.Resolve(pair[0]); err != nil || got != want {
+				t.Fatal("refused matching override", err)
+			}
+			if got, err := c.Resolve(pair[1]); err == nil || got != "" {
+				t.Fatal("credential escaped its configured destination")
+			}
+		}
+	}
+}
