@@ -2,36 +2,30 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"time"
 
 	"afterbaud-companion/internal/journal"
 	"afterbaud-companion/internal/policy"
-	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/shift"
 )
 
 func init() {
-	register("journal", "Review recent receipts and pending game actions offline", func(_ context.Context, args []string) error {
-		return showJournal(args, os.Stdout)
+	register("journal", "Review recent receipts and pending game actions offline", func(ctx context.Context, args []string) error {
+		return showJournal(ctx, args, os.Stdout)
 	})
 }
 
-func showJournal(args []string, out io.Writer) error {
+func showJournal(ctx context.Context, args []string, out io.Writer) error {
 	flags := optionsFor("journal")
-	if err := parseFlags(flags.FlagSet, args); err != nil {
+	if err := flags.parse(ctx, args); err != nil {
 		return err
 	}
-	p, err := profile.Load(flags.profile)
+	p, err := flags.loadPlayer(ctx)
 	if err != nil {
 		return err
-	}
-	if !slices.Contains(p.Games, flags.game) {
-		return errors.New("select an enabled installation")
 	}
 	j, err := journal.Open(policy.Target{Board: p.BoardID, Account: p.AccountID, Game: flags.game, Character: shift.CharacterKey(flags.galaxy, flags.character)})
 	if err != nil {

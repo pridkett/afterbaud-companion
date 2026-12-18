@@ -35,6 +35,16 @@ type Job struct {
 
 func (j Job) waiting() bool { return j.State == "queued" || j.State == "busy" }
 
+func (s Status) PendingGames() []string {
+	var games []string
+	for _, job := range s.Jobs {
+		if job.waiting() {
+			games = append(games, job.Game)
+		}
+	}
+	return games
+}
+
 type record struct {
 	Status
 	Binding, Plan string

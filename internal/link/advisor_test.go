@@ -144,6 +144,9 @@ func TestAdvice(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer b.Close()
+			if ids := b.ListenGames(); scenario == "read-only" && len(ids) != 0 || scenario != "read-only" && (len(ids) != 1 || ids[0] != game) {
+				t.Fatal("unexpected listener choices", ids)
+			}
 			if rows := b.Catalog(); len(rows) != 1 || !strings.Contains(rows[0], "advice tools") {
 				t.Fatal(rows)
 			}

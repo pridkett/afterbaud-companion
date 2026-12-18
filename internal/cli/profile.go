@@ -64,17 +64,20 @@ func openBoard(ctx context.Context, name string) (*link.Board, *profile.Profile,
 
 func showSkill(ctx context.Context, args []string) error {
 	flags := optionsFor("skill")
-	if err := parseFlags(flags.FlagSet, args); err != nil {
+	if err := flags.parse(ctx, args); err != nil {
 		return err
-	}
-	if flags.game == "" {
-		return errors.New("choose an installation with -game")
 	}
 	b, _, err := openBoard(ctx, flags.profile)
 	if err != nil {
 		return err
 	}
 	defer b.Close()
+	if flags.game == "" {
+		flags.game, err = flags.choose(ctx, "game", b.SkillGames())
+		if err != nil {
+			return err
+		}
+	}
 	skill, err := b.Skill(ctx, flags.game)
 	if err != nil {
 		return err
@@ -93,7 +96,7 @@ func showSkill(ctx context.Context, args []string) error {
 
 func scan(ctx context.Context, args []string) error {
 	flags := optionsFor("scan")
-	if err := parseFlags(flags.FlagSet, args); err != nil {
+	if err := flags.parse(ctx, args); err != nil {
 		return err
 	}
 	b, _, err := openBoard(ctx, flags.profile)
@@ -138,7 +141,7 @@ func setup(ctx context.Context, args []string, in io.Reader, writer io.Writer) e
 	out := output(ctx)
 	out.Writer = writer
 	flags := optionsFor("init")
-	if err := parseFlags(flags.FlagSet, args); err != nil {
+	if err := flags.parse(ctx, args); err != nil {
 		return err
 	}
 	ui := setupUI{out, bufio.NewScanner(in), in}

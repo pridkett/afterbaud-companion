@@ -20,7 +20,7 @@ import (
 
 func init() { register("night", "Schedule or run a local Night Shift", nightCommand) }
 
-func loadNight(flags *options) (night.Plan, error) {
+func loadNight(ctx context.Context, flags *options) (night.Plan, error) {
 	p := night.Plan{ProfileName: flags.profile}
 	f, err := os.Open(flags.plan)
 	if err != nil {
@@ -42,12 +42,27 @@ func loadNight(flags *options) (night.Plan, error) {
 		}
 		nested := false
 		job.Visit(func(f *flag.Flag) {
-			if f.Name == "profile" || f.Name == "models" {
+			if f.Name == "profile" || f.Name == "models" || f.Name == "headless" {
 				nested = true
 			}
 		})
-		if nested || seen[o.Game] {
-			return p, errors.New("use one job per game and set -profile and -models on night only")
+		if nested {
+			return p, errors.New("set -profile, -models and -headless on night only")
+		}
+		if job.game == "" {
+			if flags.profile == "" {
+				return p, fmt.Errorf("job %d: specify --game to preview without a saved profile", i+1)
+			}
+			job.profile, job.headless = flags.profile, flags.headless
+			if _, err := job.loadPlayer(ctx); err != nil {
+				return p, fmt.Errorf("job %d: %w", i+1, err)
+			}
+			// Bind the daily plan digest to the resolved installation.
+			rows[i] = append([]string{"-game", job.game}, args...)
+		}
+		o.Game = job.game
+		if seen[o.Game] {
+			return p, errors.New("use one job per game")
 		}
 		if err := o.Validate(); err != nil {
 			return p, fmt.Errorf("job %d: %w", i+1, err)
@@ -173,12 +188,12 @@ func nightCommand(ctx context.Context, args []string) error {
 	}
 	action := args[0]
 	flags := optionsFor("night " + action)
-	if err := parseFlags(flags.FlagSet, args[1:]); err != nil {
+	if err := flags.parse(ctx, args[1:]); err != nil {
 		return err
 	}
 	out := output(ctx)
 	if action == "preview" || action == "once" || action == "watch" {
-		plan, err := loadNight(flags)
+		plan, err := loadNight(ctx, flags)
 		if err != nil {
 			return err
 		}
@@ -226,6 +241,16 @@ func nightCommand(ctx context.Context, args []string) error {
 	p, err := profile.Load(flags.profile)
 	if err != nil {
 		return err
+	}
+	if action == "skip" && flags.game == "" {
+		state, err := night.Read(p)
+		if err != nil {
+			return err
+		}
+		flags.game, err = flags.choose(ctx, "game", state.PendingGames())
+		if err != nil {
+			return err
+		}
 	}
 	if action != "status" {
 		if err := night.Control(p, action, flags.game); err != nil {

@@ -9,6 +9,12 @@ Save a private `night.json` containing one list of arguments per game.
 Each installation can appear once. Replace both sample character names
 with exact existing names. Keep credentials out of the file.
 
+A job can omit `--game` when a saved profile supplies the choice. If several
+games are enabled, the terminal prompts for each missing ID. The resolved
+IDs are part of the daily plan. For unattended runs, put `--headless` on
+the night command and specify any ambiguous profile there and any ambiguous
+game in its job. Include explicit IDs to preview without a saved profile.
+
 ```json
 [
   ["-game", "thepit", "-character", "Fir", "-turns", "48", "-duration", "3m", "-deterministic"],

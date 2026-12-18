@@ -23,11 +23,11 @@ func TestNotebookOffline(t *testing.T) {
 	if err := run(t.Context(), []string{"notebook", "prepare", "-game", "other", "-character", "Pine"}); err == nil {
 		t.Fatal("accepted disabled game")
 	}
-	if err := manageNotebook(append([]string{"dial", "-dial", "risk", "-value", "9", "-reason", "new goal"}, args...), nil); err != nil {
+	if err := manageNotebook(t.Context(), append([]string{"dial", "-dial", "risk", "-value", "9", "-reason", "new goal"}, args...), nil); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(t.TempDir(), "PIT.md")
-	if err := manageNotebook(append([]string{"export", "-out", file}, args...), nil); err != nil {
+	if err := manageNotebook(t.Context(), append([]string{"export", "-out", file}, args...), nil); err != nil {
 		t.Fatal(err)
 	}
 	body, err := os.ReadFile(file)
@@ -39,7 +39,7 @@ func TestNotebookOffline(t *testing.T) {
 	if err := profile.Create("default", p); err != nil {
 		t.Fatal(err)
 	}
-	if err := manageNotebook(append([]string{"import"}, args...), strings.NewReader(string(body))); err != nil {
+	if err := manageNotebook(t.Context(), append([]string{"import"}, args...), strings.NewReader(string(body))); err != nil {
 		t.Fatal(err)
 	}
 }

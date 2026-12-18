@@ -11,7 +11,6 @@ import (
 
 	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/model"
-	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/shift"
 )
 
@@ -22,9 +21,9 @@ func init() {
 func playOptions(o *shift.Options) *options {
 	flags := flag.NewFlagSet("play", flag.ContinueOnError)
 	opts := &options{FlagSet: flags}
-	flags.StringVar(&opts.profile, "profile", "default", "Saved player profile `name`.")
+	opts.playerFlags()
 	flags.StringVar(&opts.models, "models", "", "Planning profiles JSON `file`. Overrides COMPANION_MODELS.")
-	flags.StringVar(&o.Game, "game", "", "enabled installation ID")
+	flags.StringVar(&opts.game, "game", "", "Enabled installation `ID` from scan.")
 	flags.StringVar(&o.Character, "character", "", "exact in-game name (board alias for a new PIT! fighter)")
 	flags.Func("hold-ship", "draft one free hold for this owned Kitty Planets ship `ID` in an empty draft, without submitting", func(raw string) error {
 		id, err := strconv.Atoi(raw)
@@ -64,9 +63,14 @@ func playOptions(o *shift.Options) *options {
 func playCommand(ctx context.Context, args []string) error {
 	var o shift.Options
 	flags := playOptions(&o)
-	if err := parseFlags(flags.FlagSet, args); err != nil {
+	if err := flags.parse(ctx, args); err != nil {
 		return err
 	}
+	p, err := flags.loadPlayer(ctx)
+	if err != nil {
+		return err
+	}
+	o.Game = flags.game
 	if o.Game != "tradewars-go" {
 		tradeFlags := false
 		flags.Visit(func(f *flag.Flag) {
@@ -82,12 +86,8 @@ func playCommand(ctx context.Context, args []string) error {
 	if o.Deterministic && flags.models != "" {
 		return errors.New("choose either -models or -deterministic")
 	}
-	if o.Game == "" || o.Character == "" {
-		return errors.New("choose a -game and exact -character")
-	}
-	p, err := profile.Load(flags.profile)
-	if err != nil {
-		return err
+	if o.Character == "" {
+		return errors.New("choose an exact -character")
 	}
 	var router *model.Router
 	if !o.Deterministic {

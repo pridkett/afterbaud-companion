@@ -47,7 +47,7 @@ After F2 and a private question, the scanner found the authorized tools, the wor
 
 ## Known boundaries
 
-The legacy `listen` command defaults to Exultimate on the unified endpoint. Select Kitty Planets with `-game kitty-planets`. It stays active only while the player shares a session. It has no background reconnect, cost accounting beyond the per-run call cap, paired device identity, durable memory or model failover. The live game can change between observation and acceptance. Check the session before retrying a failed delivery.
+The legacy `listen` command selects a sole compatible game or prompts for a choice in a terminal. Select Kitty Planets with `-game kitty-planets`. It stays active only while the player shares a session. It has no background reconnect, cost accounting beyond the per-run call cap, paired device identity, durable memory or model failover. The live game can change between observation and acceptance. Check the session before retrying a failed delivery.
 
 ## Autonomous shift gate
 

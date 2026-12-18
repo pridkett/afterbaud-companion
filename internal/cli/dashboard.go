@@ -18,7 +18,7 @@ func init() {
 
 func dashboardCommand(ctx context.Context, args []string) error {
 	flags := optionsFor("dashboard")
-	if err := parseFlags(flags.FlagSet, args); err != nil {
+	if err := flags.parse(ctx, args); err != nil {
 		return err
 	}
 	p, err := profile.Load(flags.profile)

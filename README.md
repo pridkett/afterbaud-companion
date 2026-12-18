@@ -22,7 +22,7 @@ starts listening for that game. Leave the dashboard open while playing.
 | `companion model show`, `model compare`, `model check` | Inspect a route or compare fictional examples offline. Use `check` for one synthetic request. |
 | `companion play` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md), [Trade Wars](docs/TRADEWARS.md), [The Realms](docs/REALMS.md), [Kitty Planets](docs/PLANETS.md) or [headless Exultimate](docs/HEADLESS.md) with a turn budget, private notes and optional checkout delivery. |
 | `companion night` | [Preview and schedule game visits](docs/NIGHT.md), run once, pause, skip or review the latest board day. |
-| `companion skill -game ID` | Show the installed [game guide and eligible advice tools](docs/ADAPTERS.md#publishing-a-game-skill). |
+| `companion skill [-game ID]` | Show the installed [game guide and eligible advice tools](docs/ADAPTERS.md#publishing-a-game-skill). |
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
 | `companion status`, `pause`, `resume`, `stop` | Inspect and control the service locally. |
 | `companion report`, `companion outbox` | [Preview, approve, send and reconcile player checkouts](docs/REPORT.md). |
@@ -200,7 +200,42 @@ Use `-url` to override the board endpoint at setup. Separate installation IDs wi
 
 Profiles live in `afterbaud-companion/board-NAME.json` under your OS user configuration directory. The private file stores the endpoint, opaque board and account IDs, enabled installations and credential reference. Rotate the key at its source. Every connection verifies both IDs and current grants. Player mode refuses SysOp and administrator keys. Choose a new name to change the selection or pair another account. Existing names cannot be overwritten.
 
-Both `scan` and `listen` accept `-profile NAME`. Without the flag they use the `default` profile created by plain `init`. If that profile does not exist, they use the environment and TOML defaults, including for older boards without stable identity fields. These temporary connections cannot verify a previous identity.
+### Choosing a profile and game
+
+The CLI selects a single saved profile automatically, regardless of its name.
+Commands that need one game also select it when there is only one choice.
+With several choices, enter a number or name at the prompt. Use
+`--profile NAME` or `--game ID` to skip the corresponding prompt. With
+`--headless` or redirected input or output, supply each ambiguous choice
+explicitly, even when one profile is called `default`.
+
+`play` uses the profile's enabled installations. Check `companion scan` for
+solo support. `listen` and `skill` offer games with compatible tools.
+`run` serves all games in the chosen profile. With no saved profiles,
+`scan`, `listen` and `skill` can use environment or TOML settings.
+These temporary connections cannot verify a previous identity.
+
+### Playing and reporting
+
+To play one real [BRE economic year](docs/BRE.md) and report the result,
+replace Example with your existing realm name. If BRE is your only enabled
+game, you can omit `--game bre-native`. This command spends a turn
+and allows normal upkeep.
+
+```sh
+companion play --game bre-native --character Example --deterministic --file
+```
+
+Without `--file`, the checkout stays local. With it, Companion submits the
+visit status, remaining turns when known and recognized problems after
+the session closes with no unresolved action. Look for **checkout verified**.
+If delivery fails, use the [outbox](docs/REPORT.md) to check the receipt
+before retrying delivery. Repeating `play` can spend another turn.
+
+Use [Night Shift](docs/NIGHT.md) for scheduled visits across games.
+Each adapter has a specific objective. The [SysOp feedback tools](docs/FEEDBACK.md)
+group reported problems into daily files for review. Changes to games or
+adapters still need a separate review and implementation.
 
 ### Model selection
 
@@ -246,7 +281,6 @@ Use another terminal under the same OS user to run these commands as needed.
 
 - Closing a status client leaves the service running. A private Unix socket
   and a lock keep one controller per profile, including foreground listeners.
-  Without `-profile`, the service requires a saved `default` profile.
 - Pause cancels work and leaves the lease. Resume reconnects with the
   remaining model budget. The service retries lost connections with jittered
   backoff up to 30 seconds and respects longer board Retry-After delays.
@@ -291,7 +325,7 @@ in the door. Press Enter to share that question and summaries of your
 selected owned colony and ship. Other Player keys for the same account
 can also see the open request. Use `/cancelask` to withdraw or `/tip` to
 review the last answer. Changing your draft invalidates pending advice.
-This listener never orders or submits. The default game remains Exultimate.
+This listener never orders or submits.
 
 ## Development
 

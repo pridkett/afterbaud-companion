@@ -29,10 +29,10 @@ func manageOutbox(ctx context.Context, args []string, out io.Writer) error {
 		return errors.New("unknown outbox command")
 	}
 	flags := optionsFor("outbox " + args[0])
-	if err := parseFlags(flags.FlagSet, args[1:]); err != nil {
+	if err := flags.parse(ctx, args[1:]); err != nil {
 		return err
 	}
-	p, err := profile.Load(flags.profile)
+	p, err := flags.loadPlayer(ctx)
 	if err != nil {
 		return err
 	}
