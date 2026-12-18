@@ -20,7 +20,9 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion journal` | Review [recent receipts and pending game actions](docs/JOURNAL.md) offline. |
 | `companion listen` | A foreground, tips-only listener for Exultimate or Kitty Planets. It waits for a submitted question, asks a configured model and delivers the answer privately. |
 
-Scheduling, shared actions, model switching in the UI and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
+[Delegate a walk or pickup](docs/DELEGATION.md) using F3 in a compatible Exultimate game.
+
+Scheduling, model switching in the UI and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
 
 ## Explore the CLI
 
