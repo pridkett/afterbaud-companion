@@ -12,7 +12,7 @@ var groups = []struct {
 	names []string
 }{
 	{"Get started", []string{"demo", "config", "scan", "init", "model"}},
-	{"Private questions", []string{"run", "listen", "status", "pause", "resume", "stop"}},
+	{"Play and private questions", []string{"play", "run", "listen", "status", "pause", "resume", "stop"}},
 	{"Notes and checkouts", []string{"notebook", "journal", "report", "outbox"}},
 }
 
@@ -25,6 +25,11 @@ var children = map[string][]string{
 }
 
 var pages = map[string]page{
+	"play": {
+		"-game ID -character NAME [options]",
+		"Play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags.",
+		[]string{"play -profile home -game thepit -character Traveller -deterministic"},
+	},
 	"demo": {
 		"[-kitty]",
 		"Preview sample data offline in an 80 by 24 terminal. This is the default when you start companion without arguments. Keys here only change the preview.",

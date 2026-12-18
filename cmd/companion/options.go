@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"afterbaud-companion/internal/report"
+	"afterbaud-companion/internal/shift"
 )
 
 // Each invocation and each help page gets a fresh set, so help always uses
@@ -18,6 +19,9 @@ type options struct {
 }
 
 func optionsFor(topic string) *options {
+	if topic == "play" {
+		return playOptions(new(shift.Options))
+	}
 	o := &options{FlagSet: flag.NewFlagSet(topic, flag.ContinueOnError)}
 	cmd, action, _ := strings.Cut(topic, " ")
 	switch cmd {

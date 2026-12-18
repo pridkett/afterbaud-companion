@@ -1,0 +1,258 @@
+// Package shift runs one player-authorized job against a saved profile.
+package shift
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"afterbaud-companion/internal/console"
+	"afterbaud-companion/internal/journal"
+	"afterbaud-companion/internal/model"
+	"afterbaud-companion/internal/notebook"
+	"afterbaud-companion/internal/outbox"
+	"afterbaud-companion/internal/policy"
+	"afterbaud-companion/internal/profile"
+	"afterbaud-companion/internal/report"
+)
+
+type Board interface {
+	console.Board
+	outbox.Board
+	BoardDay(context.Context, string) (string, error)
+}
+
+type Options struct {
+	Game, Character                           string
+	Create, Resume, Heal, File, Deterministic bool
+	Started                                   func(id string)
+	CallMicros, SpendMicros                   int64
+	Calls, Turns, RetreatHP                   int
+	Duration                                  time.Duration
+}
+
+type adapter func(*session) console.Options
+
+var games = map[string]adapter{}
+
+func register(id string, a adapter) {
+	if games[id] != nil {
+		panic("duplicate shift adapter")
+	}
+	games[id] = a
+}
+
+func (o Options) Validate() error {
+	if games[o.Game] == nil || strings.TrimSpace(o.Character) == "" {
+		return errors.New("choose a supported -game and exact -character")
+	}
+	if o.Create && o.Resume {
+		return errors.New("use -resume only for an existing fighter, without -create")
+	}
+	if o.Duration <= 0 || o.Turns < 1 || o.Turns > 480 || o.RetreatHP < 0 || o.Calls < 0 || o.SpendMicros < 0 {
+		return errors.New("use a positive duration, 1–480 turns and nonnegative limits")
+	}
+	if !o.Deterministic && (o.CallMicros < 0 || o.CallMicros > o.SpendMicros || o.Calls == 0) {
+		return errors.New("authorize at least one planning request with -call-micros, -spend-micros and -calls, or use -deterministic")
+	}
+	return nil
+}
+
+type Result struct {
+	ID, Status, Recap, Report string
+	Calls                     int
+	Console                   console.Result
+}
+
+func (r Result) String() string {
+	seat := "closure unconfirmed"
+	if r.Console.Closed {
+		seat = "seat closed"
+	}
+	if r.Console.Pending {
+		seat += " (unresolved action, inspect journal)"
+	}
+	return fmt.Sprintf("Visit %s · %s · %s · %d steps · %d model calls · %s · %s", r.ID, r.Status, r.Recap, r.Console.Steps, r.Calls, seat, r.Report)
+}
+
+type session struct {
+	opts      Options
+	router    *model.Router
+	board     Board
+	run       *policy.Run
+	book      *notebook.Book
+	health    *int
+	resources map[string]int
+	result    Result
+	next      string
+}
+
+func (s *session) choose(ctx context.Context, t model.Turn) (string, error) {
+	if s.opts.Deterministic {
+		return t.Options[0], nil
+	}
+	if s.router.Remaining(model.Planning) == 0 {
+		return "", model.ErrBudget
+	}
+	op := policy.Operation{Action: policy.Infer, Cost: policy.Cost{Known: true, SpendMicros: s.opts.CallMicros}}
+	var choice string
+	err := s.run.Dispatch(ctx, op, func(ctx context.Context) error {
+		seat, err := s.board.Presence(ctx, s.opts.Game)
+		if err != nil || !seat.Console || seat.Terminal {
+			return policy.ErrDenied
+		}
+		s.result.Calls++
+		choice, err = s.router.Plan(ctx, t)
+		return err
+	})
+	return choice, err
+}
+
+// Play holds the journal through checkout. Only trusted adapters supply
+// keys, costs, model candidates and sanitized recap text.
+func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *model.Router) (Result, error) {
+	var empty Result
+	if err := o.Validate(); err != nil {
+		return empty, err
+	}
+	if !o.Deterministic && (router == nil || router.Remaining(model.Planning) == 0) {
+		return empty, model.ErrBudget
+	}
+	board, account := b.Identity()
+	if board != p.BoardID || account != p.AccountID || !slices.Contains(p.Games, o.Game) {
+		return empty, policy.ErrDenied
+	}
+	ctx, cancel := context.WithTimeout(ctx, o.Duration)
+	defer cancel()
+	t := policy.Target{Board: board, Account: account, Game: o.Game, Character: o.Character}
+	log, err := journal.Open(t)
+	if err != nil {
+		return empty, err
+	}
+	defer log.Close()
+	if _, ok := log.Pending(); ok {
+		return empty, journal.ErrPending
+	}
+	s := &session{opts: o, router: router, board: b}
+	allowed := policy.Play
+	if o.Create {
+		allowed |= policy.Register
+	}
+	if o.Heal {
+		allowed |= policy.Purchase
+	}
+	if !o.Deterministic {
+		allowed |= policy.Infer
+	}
+	refresh := func(ctx context.Context) (policy.Authority, error) {
+		r, w, err := b.RefreshGrant(ctx, o.Game)
+		if err != nil || !r || !w {
+			return policy.Authority{}, policy.ErrDenied
+		}
+		return policy.Authority{Target: t, Mode: policy.Autonomous, Allowed: allowed, Read: r, Write: w, Health: s.health, Resources: s.resources}, nil
+	}
+	if _, err := refresh(ctx); err != nil {
+		return empty, err
+	}
+	day, err := b.BoardDay(ctx, o.Game)
+	if err != nil {
+		return empty, err
+	}
+	limits := policy.Limits{Turns: o.Turns, Duration: o.Duration, Calls: o.Calls, SpendMicros: o.SpendMicros}
+	s.run, err = policy.New(policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: limits}, policy.Play|policy.Register|policy.Purchase|policy.Infer, refresh)
+	if err != nil {
+		return empty, err
+	}
+	s.book, err = notebook.Open(p, o.Game, o.Character)
+	if err != nil {
+		return empty, err
+	}
+	if _, err = s.book.Prepare(); err != nil {
+		return empty, err
+	}
+
+	options := games[o.Game](s)
+	if o.Create {
+		options.Open.Action |= policy.Register
+	}
+	s.result = Result{ID: rand.Text(), Status: "blocked", Report: "checkout unsaved"}
+	if o.Started != nil {
+		o.Started(s.result.ID)
+	}
+	c := console.Play(ctx, b, s.run, log, options)
+	s.result.Console = c
+	if c.Reason != console.Completed || c.Pending || !c.Closed {
+		if c.Steps > 0 {
+			s.result.Status = "paused"
+		}
+		s.result.Recap = strings.TrimSpace(s.result.Recap + " " + c.Reason)
+	}
+	if s.result.Status != "finished" {
+		s.next = "Review the game and journal before authorizing another job."
+	}
+	notes := notebook.Update{Recap: s.result.Recap, Goals: s.next}
+	if c.Pending {
+		notes.Issue = "Unresolved action. Check the journal and seat before further play."
+	}
+	err = s.book.Record(notes)
+	checkoutErr := s.checkout(ctx, b, p, day)
+	if s.result.Status != "finished" {
+		err = errors.Join(err, errors.New("shift stopped before completion"))
+	}
+	return s.result, errors.Join(err, checkoutErr)
+}
+
+func (s *session) checkout(ctx context.Context, b Board, p profile.Profile, day string) error {
+	r := &s.result
+	c := r.Console
+	v := report.Visit{Day: day, Game: s.opts.Game, Status: r.Status, Turns: c.Turns, Harness: "Afterbaud Companion"}
+	for _, reason := range c.Problems {
+		problem := report.Problem{Tool: "console_input", Action: "send input", Expected: "ready prompt", Observed: "unknown error"}
+		if c.Steps == 0 {
+			problem.Tool, problem.Action = "open_console", "open console"
+		}
+		switch reason {
+		case console.Busy:
+			problem = report.Problem{Tool: "afterbaud_game_presence", Action: "check seat", Expected: "seat availability", Observed: "seat busy"}
+		case console.Pending:
+			problem.Observed = "no receipt"
+		case console.Denied, console.GameEnded:
+			problem.Observed = "access denied"
+		case console.Unexpected:
+			problem.Observed = "unexpected prompt"
+		case console.Refused:
+			problem.Observed = "repeated refusal"
+		case console.Cancelled:
+			continue
+		default:
+			if strings.HasPrefix(reason, "close: ") {
+				problem.Tool, problem.Action, problem.Expected = "close_console", "close console", "seat released"
+			}
+		}
+		if err := v.Record(problem); err != nil {
+			return err
+		}
+	}
+	mode := report.Preview
+	if s.opts.File && c.Closed && !c.Pending {
+		mode = report.File
+	}
+	if err := report.Save(p, r.ID, v, mode); err != nil {
+		return err
+	}
+	r.Report = "checkout saved for preview"
+	if mode == report.Preview {
+		return nil
+	}
+	status, err := outbox.Submit(ctx, b, p, r.ID)
+	if err != nil {
+		r.Report = fmt.Sprintf("checkout unconfirmed (%d/%d)", status.Filed, status.Total)
+		return err
+	}
+	r.Report = "checkout verified"
+	return nil
+}

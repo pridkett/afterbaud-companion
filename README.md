@@ -13,13 +13,14 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion init` | Guided or headless setup for a named player profile. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
 | `companion model show` or `companion model check` | Inspect a task route offline or send one synthetic request. |
+| `companion play` | [Fight one trainee in The PIT!](docs/PLAY.md) with a turn budget, private notes and optional checkout delivery. |
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
 | `companion status`, `pause`, `resume`, `stop` | Inspect and control the service locally. |
 | `companion report`, `companion outbox` | [Preview, approve, send and reconcile player checkouts](docs/REPORT.md). |
 | `companion journal` | Review [recent receipts and pending game actions](docs/JOURNAL.md) offline. |
 | `companion listen` | A foreground, tips-only listener for Exultimate or Kitty Planets. It waits for a submitted question, asks a configured model and delivers the answer privately. |
 
-Night shift, shared actions, model switching in the UI, durable memory and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
+Scheduling, shared actions, model switching in the UI and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
 
 ## Explore the CLI
 
@@ -192,7 +193,7 @@ export COMPANION_MODEL='your-installed-model-id'
 
 The example assumes you run a compatible model service at that address. Set `COMPANION_MODEL_KEY` privately if the provider uses bearer auth. Supply the full inference URL. The preview sends a non-streaming JSON request with `model`, `messages` and `max_tokens` and reads `choices[0].message.content`. Pick any local or hosted model that accepts this format. A chat subscription alone supplies no model endpoint to this program.
 
-In the game press **Enter**, type `/ask How do I pick up a key?` and press **Enter** again. A pending question can be answered as soon as you start the listener. Press **F2** to end sharing. **Ctrl+C** stops the listener. F3 is unnecessary. The client has no gameplay commands, even if shared play is enabled.
+In the game press **Enter**, type `/ask How do I pick up a key?` and press **Enter** again. A pending question can be answered as soon as you start the listener. Press **F2** to end sharing. **Ctrl+C** stops the listener. F3 is unnecessary. The listener has no gameplay commands, even if shared play is enabled.
 
 **Data boundary.** Connecting the model sends your question, the panel name and the first page's visible object names, verbs and relative coordinates to the URL you chose. Names may identify other players. Leave secrets out of questions. The program omits chat lines, screenshots, inventory IDs, raw responses and board credentials. It keeps no conversation history. The game and your provider may retain their own records. Only use endpoints you trust.
 

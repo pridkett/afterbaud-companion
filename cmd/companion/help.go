@@ -126,7 +126,6 @@ func (d display) overview() {
 			d.line(name, commands[name].summary, 14, false)
 		}
 	}
-	fmt.Fprintln(d)
 	d.line("Guides", "companion help start | environment | all", 14, false)
 }
 
@@ -208,7 +207,7 @@ func (d display) help(topic string) error {
 		arg, desc := flag.UnquoteUsage(f)
 		if f.DefValue == "default" {
 			desc += " (default profile)"
-		} else if f.DefValue != "" && f.DefValue != "0" && f.DefValue != "false" {
+		} else if f.DefValue != "" && f.DefValue != "-1" && f.DefValue != "0" && f.DefValue != "false" {
 			desc += " (default " + f.DefValue + ")"
 		}
 		d.line(strings.TrimSpace("-"+f.Name+" "+strings.ToUpper(arg)), desc, 22, false)
