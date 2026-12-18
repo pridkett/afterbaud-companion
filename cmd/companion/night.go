@@ -79,17 +79,18 @@ func loadNight(flags *options) (night.Plan, error) {
 }
 
 var goals = map[string]string{
-	"exultimate":   "inspect the opening or approach one visible Talk target",
-	"thepit":       "fight a trainee and deposit pocket gold",
-	"thepit-go":    "fight a trainee and deposit pocket gold",
-	"lord":         "search the forest once",
-	"lord-native":  "search the forest once",
-	"usurper":      "one solo dungeon encounter",
-	"usurper-go":   "one solo dungeon encounter",
-	"the-realms":   "explore one safe adjacent hex",
-	"bre-native":   "one economic year",
-	"sre":          "inspect the dashboard or buy one food planet in saved phase 11",
-	"tradewars-go": "transit, scan, dock and trade",
+	"exultimate":    "inspect the opening or approach one visible Talk target",
+	"thepit":        "fight a trainee and deposit pocket gold",
+	"thepit-go":     "fight a trainee and deposit pocket gold",
+	"lord":          "search the forest once",
+	"lord-native":   "search the forest once",
+	"usurper":       "one solo dungeon encounter",
+	"usurper-go":    "one solo dungeon encounter",
+	"kitty-planets": "survey an existing captain without changing orders",
+	"the-realms":    "explore one safe adjacent hex",
+	"bre-native":    "one economic year",
+	"sre":           "inspect the dashboard or buy one food planet in saved phase 11",
+	"tradewars-go":  "transit, scan, dock and trade",
 }
 
 func previewNight(w io.Writer, p night.Plan) {
@@ -99,6 +100,9 @@ func previewNight(w io.Writer, p night.Plan) {
 	}
 	for _, o := range p.Jobs {
 		goal := goals[o.Game]
+		if o.HoldShip > 0 {
+			goal = fmt.Sprintf("draft one free hold for ship %d in an empty draft, without submitting", o.HoldShip)
+		}
 		if o.Resume && o.Game == "bre-native" {
 			goal = "finish saved spending without purchases"
 		}

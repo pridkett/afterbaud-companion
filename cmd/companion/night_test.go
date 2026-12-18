@@ -24,7 +24,19 @@ func TestNightPreview(t *testing.T) {
 			t.Fatal(got)
 		}
 	}
-	for _, invalid := range []string{`[]`, `[["-profile","home","-game","thepit","-character","Fir","-deterministic"]]`, `[["-game","lord","-character","Fir","-deterministic"],["-game","lord","-character","Two","-deterministic"]]`, `[["-game","lord","-character","Fir","-calls","1"]]`, `[["-private-marker"]]`} {
+	write(`[["-game","kitty-planets","-character","Pilot","-hold-ship","42","-deterministic"]]`)
+	if got := render(t, args, false, 80); !strings.Contains(got, "hold for ship 42 in an empty draft, without submitting") {
+		t.Fatal(got)
+	}
+	write(`[["-game","kitty-planets","-character","Pilot","-deterministic"]]`)
+	if got := render(t, args, false, 80); !strings.Contains(got, "without changing orders") {
+		t.Fatal(got)
+	}
+	for _, invalid := range []string{
+		`[["-game","kitty-planets","-character","Pilot","-hold-ship","0","-deterministic"]]`,
+		`[["-game","kitty-planets","-character","Pilot","-hold-ship","-1","-deterministic"]]`,
+		`[["-game","thepit","-character","Pilot","-hold-ship","1","-deterministic"]]`,
+		`[]`, `[["-profile","home","-game","thepit","-character","Fir","-deterministic"]]`, `[["-game","lord","-character","Fir","-deterministic"],["-game","lord","-character","Two","-deterministic"]]`, `[["-game","lord","-character","Fir","-calls","1"]]`, `[["-private-marker"]]`} {
 		write(invalid)
 		if err := run(t.Context(), args); err == nil || strings.Contains(err.Error(), "private-marker") {
 			t.Fatal(invalid, err)

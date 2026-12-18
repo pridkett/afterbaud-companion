@@ -58,6 +58,7 @@ func TestCatalogContracts(t *testing.T) {
 		}
 		games = append(games, link.Game{ID: id, Prefix: "game_" + id + ".", Rights: rights})
 	}
+	games = append(games, link.Game{ID: "kitty-planets", Prefix: "planets_", Rights: []string{"read", "write"}})
 	server := mcp.NewServer(&mcp.Implementation{Name: "board", Version: "1"}, &mcp.ServerOptions{PageSize: 5})
 	tool := func(name, fields string) {
 		mcp.AddTool(server, &mcp.Tool{Name: name, InputSchema: inputs(fields)}, func(_ context.Context, _ *mcp.CallToolRequest, _ object) (*mcp.CallToolResult, object, error) {
@@ -101,6 +102,11 @@ func TestCatalogContracts(t *testing.T) {
 		}
 	}
 	tool("game_observer.get_ship", "")
+	tool("planets_report", "offset?:integer")
+	tool("planets_draft_hold", "ship:integer action_id expected_revision")
+	tool("planets_look", "")
+	tool("planets_wait", "since events?:array timeout_ms?:integer")
+	tool("planets_advise", "action_id expected_revision text")
 	srv := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
 	defer srv.Close()
 	t.Setenv("AFTERBAUD_MCP_URL", srv.URL)
@@ -115,6 +121,7 @@ func TestCatalogContracts(t *testing.T) {
 		"dos  terminal only  advice=no solo=no sharing=no reporting=no  Legacy?[0m",
 		"observer  game_observer.  read  advice=board solo=no sharing=no reporting=no",
 		"offline  game_offline.  read,write  advice=board solo=no sharing=no reporting=yes  worker unavailable",
+		"kitty-planets  planets_  read,write  advice=board+listen(kitty-planets) solo=kitty-planets sharing=no reporting=yes",
 		"schema drift",
 	} {
 		if !strings.Contains(catalog, want) {
