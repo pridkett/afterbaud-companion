@@ -38,9 +38,12 @@ func TestAdvice(t *testing.T) {
 				if scenario == "read-only" {
 					rights = rights[:1]
 				}
-				return obj{"games": []Game{{ID: "exultimate", Prefix: "exultimate_", Rights: rights}}}
+				return obj{"games": []Game{{ID: "exultimate", Prefix: "game_custom.", Rights: rights}}}
 			})
-			tool("exultimate_look", func(obj) obj {
+			tool("afterbaud_list_games", func(obj) obj {
+				return obj{"games": []Game{{ID: "exultimate", Prefix: "game_custom."}}}
+			})
+			tool("game_custom.look", func(obj) obj {
 				n := reads.Add(1)
 				switch n {
 				case 1:
@@ -55,7 +58,7 @@ func TestAdvice(t *testing.T) {
 				}
 				return obj{"panel": "world", "revision": string(rune('0' + n)), "control": "tips", "question": "Where is the key?", "lines": []string{"SECRET_CHAT"}, "objects": []obj{{"id": "SECRET_HANDLE", "name": "key", "east": 2}}}
 			})
-			tool("exultimate_wait", func(in obj) obj {
+			tool("game_custom.wait", func(in obj) obj {
 				n := waits.Add(1)
 				if in["since"] != "1" {
 					t.Error("lost wait cursor")
@@ -65,7 +68,7 @@ func TestAdvice(t *testing.T) {
 				}
 				return obj{"revision": "2", "base": "1", "question": "Where is the key?", "panel": "world", "control": "tips"}
 			})
-			tool("exultimate_advise", func(in obj) obj {
+			tool("game_custom.advise", func(in obj) obj {
 				posts.Add(1)
 				if in["expected_revision"] != "3" || in["text"] != "Two tiles east." || in["action_id"] == nil {
 					t.Error("wrong advice or revision")

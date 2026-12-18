@@ -5,6 +5,7 @@ The preview was exercised on macOS arm64 with Go 1.27.4 and AgentTerm. The stand
 ## Automated checks included
 
 - `go test ./...` covers both banner formats, terminal navigation, discovery, distinct bearer keys, minimal context, an idle wait, a private question, the latest revision, loss of consent, superseded questions, a read-only grant, slash-prefixed model output and uncertain delivery. The tests use local HTTP fixtures. No paid inference or live player account is needed.
+- `go test -count=1 -v ./cmd/companion ./internal/profile` covers guided and headless setup, private files, rotated credentials, identity changes, admin rejection, legacy boards and two paginated catalogs with the same game ID. The fixtures fail if discovery invokes any game tool.
 - `go vet ./...` checks the Go packages.
 - The stripped, cgo-disabled binary measured about 8.3 MiB on macOS arm64. The Linux amd64 cross-build measured about 8.7 MiB. The ELF file was verified as statically linked. Linux execution has not been tested.
 - `./scripts/check.sh` runs all local checks with `GOWORK=off` and `CGO_ENABLED=0`. AgentTerm verifies the ANSI title or Kitty image at 80 × 24, then checks scenario changes, queue and report tabs, disconnect and quit.
