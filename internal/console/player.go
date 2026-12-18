@@ -140,7 +140,8 @@ func (p *player) play(ctx context.Context, opts Options) string {
 		return Pending
 	}
 	existing := opts.Open.Action&policy.Register == 0
-	if existing && opts.RegisterOnly || !p.supported(existing, opts.RegisterOnly) {
+	p.compact = make(map[string]bool)
+	if existing && opts.RegisterOnly || !supported(p.board, p.game, existing, opts.RegisterOnly, p.compact) {
 		return "unsupported console schema"
 	}
 	args := map[string]any{"new_only": true}

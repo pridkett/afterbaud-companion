@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,9 +19,33 @@ const (
 	closeTool = "close_console"
 )
 
+type schemas interface {
+	GameSchema(string, string) json.RawMessage
+}
+
+// StepSchema identifies a named ConsoleStep. No named steps are ever
+// invoked during discovery or by the generic console driver.
+func StepSchema(raw json.RawMessage) bool {
+	var s struct {
+		Type       string
+		Properties map[string]struct{ Type string }
+		Required   []string
+	}
+	return json.Unmarshal(raw, &s) == nil && s.Type == "object" &&
+		len(s.Properties) == 3 && s.Properties["session"].Type == "string" &&
+		s.Properties["step"].Type == "integer" && s.Properties["compact"].Type == "boolean" &&
+		len(s.Required) == 2 && slices.Contains(s.Required, "session") && slices.Contains(s.Required, "step")
+}
+
+// Supported requires safe entry for an existing player even when a
+// particular invocation will separately authorize registration.
+func Supported(b schemas, game string) bool {
+	return supported(b, game, true, false, map[string]bool{})
+}
+
 // Require each safety control explicitly, even when a worker accepts
 // arbitrary extra fields. Check the exit tool before acquiring a seat.
-func (p *player) supported(existing, registerOnly bool) bool {
+func supported(board schemas, game string, existing, registerOnly bool, compact map[string]bool) bool {
 	fields := map[string]map[string]string{
 		openTool:  {"new_only": "boolean"},
 		inputTool: {"session": "string", "keys": "string", "step": "integer", "expect_prompt": "string"},
@@ -32,18 +57,18 @@ func (p *player) supported(existing, registerOnly bool) bool {
 	if existing {
 		fields[openTool]["existing_only"] = "boolean"
 	}
-	p.compact = make(map[string]bool)
+
 	for tool, need := range fields {
 		var schema struct {
 			Type       string
 			Properties map[string]struct{ Type string }
 			Required   []string
 		}
-		if json.Unmarshal(p.board.GameSchema(p.game, tool), &schema) != nil || schema.Type != "object" {
+		if json.Unmarshal(board.GameSchema(game, tool), &schema) != nil || schema.Type != "object" {
 			return false
 		}
 		if schema.Properties["compact"].Type == "boolean" {
-			p.compact[tool] = true
+			compact[tool] = true
 			need["compact"] = "boolean"
 		}
 		for name, kind := range need {

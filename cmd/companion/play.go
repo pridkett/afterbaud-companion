@@ -58,11 +58,23 @@ func playCommand(ctx context.Context, args []string) error {
 	if err := parseFlags(flags.FlagSet, args); err != nil {
 		return err
 	}
+	if o.Game != "tradewars-go" {
+		tradeFlags := false
+		flags.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "trade", "ship", "to", "sell-at", "commodity", "quantity", "max-price", "min-price", "cash-reserve", "fuel-reserve":
+				tradeFlags = true
+			}
+		})
+		if tradeFlags {
+			return errors.New("Trade Wars options require -game tradewars-go")
+		}
+	}
 	if o.Deterministic && flags.models != "" {
 		return errors.New("choose either -models or -deterministic")
 	}
-	if err := o.Validate(); err != nil {
-		return err
+	if o.Game == "" || o.Character == "" {
+		return errors.New("choose a -game and exact -character")
 	}
 	p, err := profile.Load(flags.profile)
 	if err != nil {
@@ -83,6 +95,9 @@ func playCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	defer b.Close()
+	if !b.JobTools() {
+		return errors.New("board lacks compatible seat or activity tools")
+	}
 	if router != nil {
 		router = router.WithBoardKey(b.UsesKey)
 	}

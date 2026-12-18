@@ -75,6 +75,11 @@ func (o Options) Validate() error {
 	} else if o.BuyRegion {
 		return errors.New("-buy-region requires native BRE")
 	}
+	pit := o.Game == "thepit" || o.Game == "thepit-go"
+	if o.Heal && !pit || o.Resume && !pit && o.Game != breID ||
+		o.Create && !pit && o.Game != "tradewars-go" && o.Game != "usurper" && o.Game != "usurper-go" {
+		return errors.New("selected adapter does not support these registration, healing or resume options")
+	}
 	if o.Create && o.Resume {
 		return errors.New("use -resume only for an existing fighter, without -create")
 	}
@@ -141,7 +146,15 @@ func (s *session) choose(ctx context.Context, t model.Turn) (string, error) {
 // keys, costs, model candidates and sanitized recap text.
 func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *model.Router) (Result, error) {
 	var empty Result
-	if err := o.Validate(); err != nil {
+	family := familyFor(b, o.Game)
+	if family == "" {
+		return empty, errors.New("unsupported game or schema drift. Check companion scan")
+	}
+	// Validate family-specific permissions while preserving the actual
+	// installation in policy, grants, journals, notes and checkouts.
+	check := o
+	check.Game = family
+	if err := check.Validate(); err != nil {
 		return empty, err
 	}
 	if !o.Deterministic && (router == nil || router.Remaining(model.Planning) == 0) {
@@ -205,10 +218,10 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if o.Started != nil {
 		o.Started(s.result.ID)
 	}
-	c := s.play(ctx, log)
+	c := s.play(ctx, log, family)
 	s.result.Console = c
 	if c.Reason != console.Completed || c.Pending || !c.Closed {
-		if o.Game == "sre" && s.result.Status == "finished" {
+		if family == "sre" && s.result.Status == "finished" {
 			s.result.Recap = "Visit unconfirmed. Check saved spending before retrying."
 		}
 		if c.Steps > 0 {

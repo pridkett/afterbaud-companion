@@ -49,6 +49,7 @@ elif [ "${1:-}" = usurper ]; then
 else
     pit=${THEPIT_DIR:-$doors/thepit}
     (cd "$pit" && go build -o "$root/thepit" ./cmd/thepit)
+    if [ "${1:-}" = shift ]; then ln -s thepit "$root/summit"; fi
 fi
 if [ -z "${1:-}" ]; then
     exultimate=${EXULTIMATE_DIR:-$doors/exultimate}

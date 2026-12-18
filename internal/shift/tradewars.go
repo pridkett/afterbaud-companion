@@ -19,7 +19,10 @@ import (
 	"afterbaud-companion/internal/structured"
 )
 
-func init() { registerJob("tradewars-go", tradeWars) }
+func init() {
+	registerJob("tradewars-go", tradeWars)
+	RegisterSolo("tradewars-go", TradeWarsSupported)
+}
 
 type TradeOptions struct {
 	Enabled                                                         bool

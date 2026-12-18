@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -28,6 +27,7 @@ type Game struct {
 type Board struct {
 	session            *mcp.ClientSession
 	games              []Game
+	terminal           []terminalGame
 	tools              map[string]bool
 	schemas            map[string]json.RawMessage
 	boardID, accountID string
@@ -109,6 +109,9 @@ func (b *Board) Games() []Game {
 }
 
 func (b *Board) Enabled(id string) bool {
+	if strings.HasPrefix(id, "@") {
+		return false
+	}
 	if b.selected != nil && !slices.Contains(b.selected, id) {
 		return false
 	}
@@ -141,7 +144,8 @@ func (b *Board) discover(ctx context.Context, expected *profile.Profile, key str
 		b.selected = slices.Clone(expected.Games)
 	}
 	var list struct {
-		Games []Game `json:"games"`
+		Games    []Game         `json:"games"`
+		Terminal []terminalGame `json:"terminal_only"`
 	}
 	if err := b.call(ctx, "afterbaud_list_games", map[string]any{}, &list); err != nil {
 		return err
@@ -163,6 +167,15 @@ func (b *Board) discover(ctx context.Context, expected *profile.Profile, key str
 		}
 		g.Rights = grant.Rights
 		b.games = append(b.games, g)
+	}
+	// Terminal entries are display-only, including when a saved game has
+	// lost its worker. Never attach permissions or a tool prefix.
+	for _, item := range list.Terminal {
+		if item.ID == "" || strings.HasPrefix(item.ID, "@") || seen[item.ID] || strings.Contains(item.ID, key) || strings.Contains(item.Name, key) {
+			continue
+		}
+		seen[item.ID] = true
+		b.terminal = append(b.terminal, item)
 	}
 	// The SDK iterator follows nextCursor until the last page.
 	b.schemas = make(map[string]json.RawMessage)
@@ -195,75 +208,4 @@ func (b *Board) call(ctx context.Context, name string, in, out any) error {
 		return errors.New("unexpected board result")
 	}
 	return nil
-}
-func (b *Board) has(g Game, suffixes ...string) bool {
-	if g.Prefix == "" {
-		return false
-	}
-	for _, s := range suffixes {
-		if !b.tools[g.Prefix+s] {
-			return false
-		}
-	}
-	return true
-}
-
-// Catalog is descriptive. Similar tool names never authorize actions.
-func (b *Board) Catalog() []string {
-	var rows []string
-	for _, g := range b.games {
-		var features []string
-		if b.has(g, "look", "wait", "advise") {
-			features = append(features, "advice tools")
-		}
-		if b.has(g, "open_console", "close_console") {
-			features = append(features, "console")
-		}
-		if b.has(g, "get_scene") || b.has(g, "get_ship") {
-			features = append(features, "structured")
-		}
-		available := false
-		for name := range b.tools {
-			if strings.HasPrefix(name, g.Prefix) {
-				available = true
-				break
-			}
-		}
-		switch {
-		case len(g.Rights) == 0:
-			features = append(features, "missing grant")
-		case !available:
-			features = append(features, "worker unavailable or no advertised tools")
-		case !supportsTips(g.ID):
-			features = append(features, "unsupported game for tips")
-		case !slices.Contains(g.Rights, "write"):
-			features = append(features, "missing Player write grant")
-		case !b.has(g, "look", "wait", "advise"):
-			features = append(features, "tips unsupported by worker")
-		}
-		if b.selected != nil && !slices.Contains(b.selected, g.ID) {
-			features = append(features, "disabled")
-		}
-		rows = append(rows, fmt.Sprintf("%s  %s  %s  %s", g.ID, g.Prefix, strings.Join(g.Rights, ","), strings.Join(features, ", ")))
-	}
-	for _, id := range b.selected {
-		if !slices.ContainsFunc(b.games, func(g Game) bool { return g.ID == id }) {
-			rows = append(rows, id+"  missing grant or installation removed")
-		}
-	}
-	return rows
-}
-
-func supportsTips(id string) bool { return id == "exultimate" || id == "kitty-planets" }
-
-func (b *Board) advisor(game string) (string, error) {
-	if !supportsTips(game) {
-		return "", errors.New("choose exultimate or kitty-planets")
-	}
-	for _, g := range b.games {
-		if g.ID == game && b.Enabled(g.ID) && slices.Contains(g.Rights, "write") && b.has(g, "look", "wait", "advise") {
-			return g.Prefix, nil
-		}
-	}
-	return "", fmt.Errorf("need %s enabled with Player access and the look, wait and advise tools on /mcp", game)
 }

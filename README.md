@@ -115,7 +115,13 @@ If you change a URL supplied in TOML, provide the corresponding credential
 for the new URL. Companion refuses to forward the file's credential to a
 different endpoint.
 
-HTTP is allowed only on loopback. Use HTTPS for a remote board. Keep credentials out of URLs, shell arguments and profile files. The scanner calls only `afterbaud_get_permissions`, `afterbaud_list_games` and paginated `tools/list` after connecting. A granted installation with no advertised tools may have an unavailable worker. A missing installation may have lost its grant. Unsupported games can still advertise console or structured tools. Discovery never opens a console or plays a turn.
+HTTP is allowed only on loopback. Use HTTPS for a remote board. Keep credentials out of URLs, shell arguments and profile files. The scanner calls only `afterbaud_get_permissions`, `afterbaud_list_games` and paginated `tools/list` after connecting. A granted installation with no advertised tools may have an unavailable worker. A missing installation may have lost its grant. Discovery never opens a console or plays a turn.
+
+Read [Custom and legacy games](docs/ADAPTERS.md) for the advice, solo play,
+sharing and reporting indicators. Use the scanned installation ID even
+when the adapter name differs. With an available helper, choose **A** in
+the board's Door games menu where offered to ask a private question
+without launching a game. Terminal-only entries are for display.
 
 ### Player profiles
 
