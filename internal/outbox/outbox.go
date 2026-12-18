@@ -110,6 +110,10 @@ const (
 	rollover = "board day changed, retained locally"
 )
 
+// Retained identifies a final local hold when the original day or its
+// quota prevents further delivery. Never automatically retry this checkout.
+func (s Status) Retained() bool { return s.Reason == rollover || s.Reason == quota }
+
 func (m *mailbox) stop(reason string) (Status, error) {
 	m.current.Reason = reason
 	if err := m.save(); err != nil {
