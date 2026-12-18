@@ -16,14 +16,20 @@ case "${1:-}" in
         tests='^TestUsurper'
         command -v agentterm >/dev/null || { echo 'Install AgentTerm on PATH.' >&2; exit 1; }
         ;;
-    '')
+    ''|measure)
         tests='^Test(PrivatePairing|Outbox)'
         command -v agentterm >/dev/null || { echo 'Install AgentTerm on PATH.' >&2; exit 1; }
         data=${EXULTIMATE_DATA:?Set EXULTIMATE_DATA to your Black Gate STATIC directory}
         EXULTIMATE_DATA=$(CDPATH='' cd -- "$data" && pwd)
         export EXULTIMATE_DATA
+        if [ "${1:-}" = measure ]; then
+            tests='^TestSharedPlay$'
+            isle=${EXULTIMATE_TEST_SI:?Set EXULTIMATE_TEST_SI to your Serpent Isle STATIC directory}
+            EXULTIMATE_TEST_SI=$(CDPATH='' cd -- "$isle" && pwd)
+            export EXULTIMATE_TEST_SI
+        fi
         ;;
-    *) echo 'usage: ./scripts/pairing.sh [outbox|shift|bre|usurper]' >&2; exit 1 ;;
+    *) echo 'usage: ./scripts/pairing.sh [outbox|shift|bre|usurper|measure]' >&2; exit 1 ;;
 esac
 unset COMPANION_CONFIG AFTERBAUD_MCP_TOKEN AFTERBAUD_MCP_URL COMPANION_MODEL COMPANION_MODEL_KEY COMPANION_MODEL_URL COMPANION_MODELS
 # Keep Unix worker socket paths short, including on macOS.
@@ -46,12 +52,12 @@ PYTHON
 elif [ "${1:-}" = usurper ]; then
     usurper=${USURPER_DIR:-$doors/usurper}
     (cd "$usurper" && go build -o "$root/usurper-go" ./cmd/usurper)
-else
+elif [ "${1:-}" != measure ]; then
     pit=${THEPIT_DIR:-$doors/thepit}
     (cd "$pit" && go build -o "$root/thepit" ./cmd/thepit)
     if [ "${1:-}" = shift ]; then ln -s thepit "$root/summit"; fi
 fi
-if [ -z "${1:-}" ]; then
+if [ -z "${1:-}" ] || [ "${1:-}" = measure ]; then
     exultimate=${EXULTIMATE_DIR:-$doors/exultimate}
     (cd "$exultimate" && go build -o "$root/exultimate" ./cmd/exultimate)
 fi
@@ -60,8 +66,26 @@ import json, pathlib, sys
 repo, board, root = map(pathlib.Path, sys.argv[1:])
 files = {str(board / "internal/transport" / ("ab_" + f.name)): str(f)
          for f in (repo / "testdata/board").glob("*_test.go")}
+files[str(board / "internal/bbs/ab_expiry_test.go")] = str(repo / "testdata/bbs/expiry_test.go")
 files[str(board / "internal/bbs/ab_fixture_seat.go")] = str(repo / "testdata/bbs/seat.go")
 (root / "overlay.json").write_text(json.dumps({"Replace": files}))
 PY
+timeout=120s
+if [ "${1:-}" = measure ]; then
+    timeout=4m
+    (cd "$board" && go test -count=1 -v -overlay="$root/overlay.json" ./internal/bbs -run '^TestSharedGrantExpiry$')
+    for data in "$EXULTIMATE_DATA" "$EXULTIMATE_TEST_SI"; do
+        (cd "$exultimate" && EXULTIMATE_DATA="$data" go test -count=1 -v ./internal/worldsrc ./cmd/exultimate \
+            -run '^Test(HiddenWorldEquality|CoveredAndDarkPixels|CameraPageBudget|CompanionTask|HeadlessBroker)$') >"$root/privacy.log" || {
+                echo "Engine checks failed. Run the tests locally for details." >&2
+                exit 1
+            }
+        for name in HiddenWorldEquality CoveredAndDarkPixels CameraPageBudget CompanionTask HeadlessBroker; do
+            grep "^--- PASS: Test$name " "$root/privacy.log" || { echo "Missing or skipped Test$name" >&2; exit 1; }
+        done
+        grep 'camera deltas' "$root/privacy.log"
+    done
+    (cd "$here" && go test -count=1 ./internal/shift -run '^TestExultimate')
+fi
 cd "$board"
-go test -timeout 120s -count=1 -v -overlay="$root/overlay.json" ./internal/transport -run "$tests"
+go test -timeout "$timeout" -count=1 -v -overlay="$root/overlay.json" ./internal/transport -run "$tests"

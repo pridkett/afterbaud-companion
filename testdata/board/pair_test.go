@@ -181,6 +181,37 @@ func TestPrivatePairing(t *testing.T) {
 
 func checkModelRequest(t *testing.T, r *http.Request, token string) {
 	t.Helper()
+	content := modelPayload(t, r, token)
+	var scene struct {
+		Question, Panel string
+		Objects         []struct {
+			Name, Action string
+			East, South  int
+		}
+	}
+	dec := json.NewDecoder(strings.NewReader(content))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&scene) != nil || dec.Decode(new(any)) != io.EOF ||
+		scene.Question != "Where now?" || scene.Panel == "" || len(scene.Objects) > 16 {
+		t.Error("expected a submitted question and visible scene only")
+	}
+}
+
+func checkTaskRequest(t *testing.T, r *http.Request, token string) {
+	t.Helper()
+	var obj struct {
+		Name, Action string
+		East, South  int
+	}
+	dec := json.NewDecoder(strings.NewReader(modelPayload(t, r, token)))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&obj) != nil || dec.Decode(new(any)) != io.EOF || obj.Name == "" {
+		t.Error("expected one visible object")
+	}
+}
+
+func modelPayload(t *testing.T, r *http.Request, token string) string {
+	t.Helper()
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 32769))
 	s := string(raw)
 	// Both the chat envelope and the submitted scene are allowlisted.
@@ -197,19 +228,7 @@ func checkModelRequest(t *testing.T, r *http.Request, token string) {
 		r.Header.Get("Authorization") != "" || strings.Contains(s, token) ||
 		strings.Contains(s, "data:image") || strings.Contains(s, "draft-secret") {
 		t.Error("model boundary violated")
-		return
+		return ""
 	}
-	var scene struct {
-		Question, Panel string
-		Objects         []struct {
-			Name, Action string
-			East, South  int
-		}
-	}
-	dec = json.NewDecoder(strings.NewReader(chat.Messages[1].Content))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&scene) != nil || dec.Decode(new(any)) != io.EOF ||
-		scene.Question != "Where now?" || scene.Panel == "" || len(scene.Objects) > 16 {
-		t.Error("expected a submitted question and visible scene only")
-	}
+	return chat.Messages[1].Content
 }
