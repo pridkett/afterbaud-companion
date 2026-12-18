@@ -20,6 +20,34 @@ func (p page) eligible() bool {
 	return p.Question != "" && p.Panel != "" && p.Panel != "private" && (p.Control == "tips" || p.Control == "shared" || p.Control == "human")
 }
 
+// Match a complete family of inputs. The two workers have different
+// revision semantics, including for identical questions.
+func (b *Board) tipFamily(game string) string {
+	schema := func(suffix string) []byte { return b.GameSchema(game, suffix) }
+	advise := fields{"action_id": "string", "expected_revision": "string", "text": "string"}
+	if !advise.check(schema("advise"), true, "action_id", "expected_revision", "text") {
+		return ""
+	}
+	wait := fields{"events": "array", "since": "string", "timeout_ms": "integer"}
+	if game != "exultimate" && (fields{}).check(schema("look"), true) && wait.check(schema("wait"), true, "since") {
+		return "kitty-planets"
+	}
+	wait["grid"] = "boolean"
+	look := fields{"grid": "boolean", "since": "string", "page": "integer"}
+	if game != "kitty-planets" && look.check(schema("look"), true) && wait.check(schema("wait"), true, "since", "timeout_ms") {
+		return "exultimate"
+	}
+	return ""
+}
+
+func (b *Board) advisor(game string) (string, error) {
+	family := b.tipFamily(game)
+	if !b.hasRight(game, "read") || !b.hasRight(game, "write") || family == "" {
+		return "", errors.New("need Player read and write grants and compatible advice tools. Check companion scan")
+	}
+	return family, nil
+}
+
 // Listen is a foreground, advice-only loop. Wait results can be deltas.
 // Fetch the full visible page before inference and recheck before posting.
 // A missing seat or ambiguous receipt stops the run, with no automatic replay.
@@ -29,13 +57,13 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 		return model.ErrBudget
 	}
 	m = m.WithBoardKey(b.UsesKey)
-	prefix, err := b.advisor(game)
+	family, err := b.advisor(game)
 	if err != nil {
 		return err
 	}
 	read := func() (page, error) {
 		var p page
-		e := b.call(ctx, prefix+"look", map[string]any{}, &p)
+		e := b.call(ctx, b.gameTool(game, "look"), map[string]any{}, &p)
 		if e == nil && p.Revision == "" {
 			e = errors.New("missing scene revision")
 		}
@@ -49,7 +77,7 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 	for limit > 0 {
 		if p.eligible() {
 			limit--
-			tip, err := m.GameHint(ctx, game, p.Scene)
+			tip, err := m.GameHint(ctx, family, p.Scene)
 			if err != nil {
 				return err
 			}
@@ -58,14 +86,14 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 				return err
 			}
 			// Planets issues a new revision even for identical questions.
-			same := game != "kitty-planets" || fresh.Revision == p.Revision
+			same := family != "kitty-planets" || fresh.Revision == p.Revision
 			if same && fresh.eligible() && fresh.Question == p.Question {
 				id := rand.Text()
 				var receipt struct {
 					ID     string `json:"action_id"`
 					Result string `json:"result"`
 				}
-				err = b.call(ctx, prefix+"advise", map[string]string{"action_id": id, "expected_revision": fresh.Revision, "text": tip}, &receipt)
+				err = b.call(ctx, b.gameTool(game, "advise"), map[string]string{"action_id": id, "expected_revision": fresh.Revision, "text": tip}, &receipt)
 				if err != nil || receipt.ID != id || receipt.Result != "advised" {
 					return errors.New("tip unconfirmed. Check the game before restarting")
 				}
@@ -85,7 +113,7 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 		}
 		started := time.Now()
 		var update page
-		if err := b.call(ctx, prefix+"wait", map[string]any{"since": p.Revision, "timeout_ms": 8000, "events": []string{"lines", "panel"}}, &update); err != nil {
+		if err := b.call(ctx, b.gameTool(game, "wait"), map[string]any{"since": p.Revision, "timeout_ms": 8000, "events": []string{"lines", "panel"}}, &update); err != nil {
 			return err
 		}
 		if !update.Unchanged {

@@ -57,3 +57,10 @@ The fixtures include missing capabilities, unmarked or assisted players,
 takeover, expiry, a dropped reply, stale targets, interrupted routes,
 turn exhaustion, release verification and checkout. Use only temporary
 saves and private game data for live checks.
+
+For a real local worker run, point `EXULTIMATE_DIR` at an Exultimate
+checkout and `EXULTIMATE_DATA` at the Black Gate STATIC directory, then
+run `./scripts/headless.sh`. Two temporary Go overlays connect the
+client to a disposable world and simulate a dropped receipt, expiry,
+another grant, another controller and a terminal. The client uses local
+fixtures for board presence and checkout. No credentials are required.

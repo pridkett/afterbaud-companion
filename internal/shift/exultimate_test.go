@@ -185,6 +185,7 @@ func TestExultimate(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			base, p, o := seed(t)
+			o.Heal = false
 			o.Game = "exultimate"
 			p.Games = []string{o.Game}
 			o.Create = tc.name != "no registration"

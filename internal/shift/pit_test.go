@@ -46,6 +46,15 @@ func (b *fixture) ReportGame(_ context.Context, c report.Checkout) (bool, error)
 	return true, nil
 }
 func (*fixture) GameSchema(game, tool string) json.RawMessage {
+	if tool != "open_console" && tool != "close_console" && tool != "console_input" {
+		family := map[string]string{"thepit": "thepit", "lord-native": "lord", "usurper-go": "usurper", "sre": "sre", "bre-native": "bre-native"}[game]
+		pair := signatures[family]
+		if tool != pair[0] && tool != pair[1] {
+			return nil
+		}
+		return json.RawMessage(`{"type":"object","properties":{"session":{"type":"string"},"step":{"type":"integer"},"compact":{"type":"boolean"}},"required":["session","step"]}`)
+	}
+
 	return json.RawMessage(`{"type":"object","properties":{"new_only":{"type":"boolean"},"existing_only":{"type":"boolean"},"session":{"type":"string"},"expect_prompt":{"type":"string"},"step":{"type":"integer"},"keys":{"type":"string"}}}`)
 }
 

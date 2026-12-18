@@ -16,6 +16,7 @@ import (
 
 func init() {
 	registerJob("exultimate", exultimate)
+	RegisterSolo("exultimate", ExultimateSupported)
 }
 
 func exultimateTools() map[string]structured.Tool {

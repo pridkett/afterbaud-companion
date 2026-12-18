@@ -12,6 +12,7 @@ import (
 	"afterbaud-companion/internal/journal"
 	"afterbaud-companion/internal/policy"
 	"afterbaud-companion/internal/profile"
+	"afterbaud-companion/internal/shift"
 )
 
 func init() {
@@ -32,7 +33,7 @@ func showJournal(args []string, out io.Writer) error {
 	if !slices.Contains(p.Games, flags.game) {
 		return errors.New("select an enabled installation")
 	}
-	j, err := journal.Open(policy.Target{Board: p.BoardID, Account: p.AccountID, Game: flags.game, Character: flags.character})
+	j, err := journal.Open(policy.Target{Board: p.BoardID, Account: p.AccountID, Game: flags.game, Character: shift.CharacterKey(flags.galaxy, flags.character)})
 	if err != nil {
 		return err
 	}

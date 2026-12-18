@@ -13,6 +13,7 @@ import (
 	"afterbaud-companion/internal/config"
 	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/profile"
+	"afterbaud-companion/internal/shift"
 )
 
 func init() {
@@ -70,7 +71,7 @@ func scan(ctx context.Context, args []string) error {
 }
 
 func showCatalog(w display, b *link.Board) {
-	rows := b.Catalog()
+	rows := b.CatalogWithSolo(shift.Solo)
 	if len(rows) == 0 {
 		fmt.Fprintln(w, w.paint("33", "No game grants found. Check the player key."))
 	}

@@ -69,7 +69,7 @@ func (b *Board) Activity(ctx context.Context, game, day string) (Activity, error
 }
 
 func (b *Board) ReportGame(ctx context.Context, c report.Checkout) (bool, error) {
-	if !b.Enabled(c.Game) || !b.HasTool("afterbaud_report_game") || c.Validate() != nil {
+	if !b.hasRight(c.Game, "write") || !b.reportSupported() || c.Validate() != nil {
 		return false, errDeclined
 	}
 	var receipt struct{ Saved *bool }

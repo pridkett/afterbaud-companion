@@ -22,7 +22,7 @@ func registerJob(id string, job structuredJob) {
 	jobs[id] = job
 }
 
-func (s *session) play(ctx context.Context, log *journal.Journal) console.Result {
+func (s *session) play(ctx context.Context, log *journal.Journal, family string) console.Result {
 	if job := jobs[s.opts.Game]; job != nil {
 		b, ok := s.board.(structured.Board)
 		if !ok {
@@ -30,7 +30,7 @@ func (s *session) play(ctx context.Context, log *journal.Journal) console.Result
 		}
 		return job(ctx, s, b, log)
 	}
-	options := games[s.opts.Game](s)
+	options := games[family](s)
 	if s.opts.Create {
 		options.Open.Action |= policy.Register
 	}

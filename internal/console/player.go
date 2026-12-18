@@ -39,9 +39,15 @@ type Frame struct {
 type Options struct {
 	// Include Register for a potentially creating open. Without it, the
 	// installed game must support an atomic existing_only open.
-	Open     policy.Operation
-	MaxSteps int
-	Decide   func(context.Context, Frame) Decision
+	Open policy.Operation
+	// RegisterOnly requires a fresh seat that cannot enter an existing
+	// character. Permit a single printable registration line per field.
+	RegisterOnly bool
+	MaxSteps     int
+	Decide       func(context.Context, Frame) Decision
+	// Completed may confirm an expected terminal receipt, such as a fatal
+	// combat round. It can never supply another key.
+	Completed func(Frame) bool
 }
 
 // Decision answers exactly one recognized prompt. Stop closes the session.
@@ -95,7 +101,15 @@ func Play(ctx context.Context, board Board, run *policy.Run, log *journal.Journa
 		// hangup of our own seat may outlive the calling context.
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		_, problem := p.call(cleanup, closeTool, policy.Operation{Cost: policy.Cost{Known: true}}, map[string]any{"session": p.session})
+		closed, problem := p.call(cleanup, closeTool, policy.Operation{Cost: policy.Cost{Known: true}}, map[string]any{"session": p.session})
+		// A closed seat can still mean the worker discarded a private
+		// snapshot. Never report a successful visit for a failed save.
+		if problem == "" {
+			switch closed.Reason {
+			case "world_changed", "world_busy", "save_error", "error":
+				problem = closed.Reason
+			}
+		}
 		if problem != "" {
 			p.result.Problems = append(p.result.Problems, "close: "+problem)
 			if p.result.Reason == Completed {
@@ -126,10 +140,14 @@ func (p *player) play(ctx context.Context, opts Options) string {
 		return Pending
 	}
 	existing := opts.Open.Action&policy.Register == 0
-	if !p.supported(existing) {
+	p.compact = make(map[string]bool)
+	if existing && opts.RegisterOnly || !supported(p.board, p.game, existing, opts.RegisterOnly, p.compact) {
 		return "unsupported console schema"
 	}
 	args := map[string]any{"new_only": true}
+	if opts.RegisterOnly {
+		args["register_only"] = true
+	}
 	if existing {
 		args["existing_only"] = true
 	}
@@ -142,7 +160,10 @@ func (p *player) play(ctx context.Context, opts Options) string {
 			return Unexpected
 		}
 		if f.Done {
-			if f.Reason == "quit" && p.result.Steps > 0 {
+			if f.Reason == "world_busy" {
+				return Busy
+			}
+			if p.result.Steps > 0 && (f.Reason == "quit" || opts.Completed != nil && opts.Completed(f)) {
 				return Completed
 			}
 			return GameEnded
@@ -164,7 +185,7 @@ func (p *player) play(ctx context.Context, opts Options) string {
 		if d.Stop && d.Keys == "" {
 			return Completed
 		}
-		if d.Stop || !validKeys(d.Keys) {
+		if d.Stop || !(validKeys(d.Keys) || opts.RegisterOnly && d.Op.Action&policy.Register != 0 && registrationLine.MatchString(d.Keys)) {
 			return Unexpected
 		}
 		if p.result.Steps >= opts.MaxSteps {
@@ -184,6 +205,8 @@ func (p *player) play(ctx context.Context, opts Options) string {
 	}
 	return problem
 }
+
+var registrationLine = regexp.MustCompile(`^[ -~]{1,30}\n$`)
 
 var quantity = regexp.MustCompile(`^[0-9]{1,10}(\r\n?|\n)$`)
 
