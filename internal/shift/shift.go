@@ -30,6 +30,7 @@ type Options struct {
 	Game, Character, Galaxy                   string
 	FoodPlanetCredits                         int
 	Create, Resume, Heal, File, Deterministic bool
+	BuyRegion                                 bool
 	Started                                   func(id string)
 	CallMicros, SpendMicros                   int64
 	Calls, Turns, RetreatHP                   int
@@ -57,6 +58,13 @@ func (o Options) Validate() error {
 		}
 	} else if o.Galaxy != "" || o.FoodPlanetCredits != 0 {
 		return errors.New("use -galaxy and -food-planet-credits only with sre")
+	}
+	if o.Game == breID {
+		if o.Create || o.Heal || o.Resume && o.BuyRegion {
+			return errors.New("use an existing BRE realm and authorize purchases only for a fresh year")
+		}
+	} else if o.BuyRegion {
+		return errors.New("-buy-region requires native BRE")
 	}
 	if o.Create && o.Resume {
 		return errors.New("use -resume only for an existing fighter, without -create")
@@ -150,7 +158,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if o.Create {
 		allowed |= policy.Register
 	}
-	if o.Heal || o.FoodPlanetCredits > 0 {
+	if o.Heal || o.BuyRegion || o.FoodPlanetCredits > 0 {
 		allowed |= policy.Purchase
 	}
 	if !o.Deterministic {
@@ -179,7 +187,8 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if err != nil {
 		return empty, err
 	}
-	if _, err = s.book.Prepare(); err != nil {
+	previous, err := s.book.Prepare()
+	if err != nil {
 		return empty, err
 	}
 
@@ -205,7 +214,10 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if s.result.Status != "finished" {
 		s.next = "Review the game and journal before authorizing another job."
 	}
-	notes := notebook.Update{Recap: s.result.Recap, Goals: s.next}
+	notes := notebook.Update{Recap: s.result.Recap}
+	if previous.Goals == "" {
+		notes.Goals = s.next
+	}
 	if c.Pending {
 		notes.Issue = "Unresolved action. Check the journal and seat before further play."
 	}
