@@ -100,8 +100,8 @@ var pages = map[string]page{
 	},
 	"init": {
 		"[-profile NAME] [-headless -games IDS] [options]",
-		"Pair a player account on a board that supplies verified identities. Press Enter to use configured defaults. Choose installations from the catalog. The profile pins the board and player, stores only a key reference and cannot overwrite another profile. Use a dedicated Player key and HTTPS outside loopback.",
-		[]string{"init", "init -profile home -headless -games exultimate,kitty-planets", "scan -profile home"},
+		"Press Enter for a local board or enter its HTTPS /mcp address. Paste a player key at the hidden prompt or press Enter to use a configured key. Pick games by number or type all. Pasted keys are saved in private plaintext TOML after the board verifies your account.",
+		[]string{"init --profile home", "init -profile home -headless -games exultimate,kitty-planets", "scan -profile home"},
 	},
 	"model": {
 		"show | check | compare [options]",

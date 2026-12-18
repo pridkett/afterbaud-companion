@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"afterbaud-companion/internal/config"
 	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/profile"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -85,6 +86,16 @@ func TestBoardProfiles(t *testing.T) {
 	if err := setup(ctx, nil, strings.NewReader(first.url+"\n\nexultimate\n"), &out); err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(out.String(), "CHOOSE GAMES") {
+		t.Fatal("missing game menu")
+	}
+	// Detailed tool diagnostics remain available through scan.
+	catalog, err := link.Connect(ctx, first.url, "first-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	showCatalog(display{Writer: &out, width: 80}, catalog)
+	catalog.Close()
 	for _, want := range []string{"game_custom.", "advice tools", "unsupported game", "worker unavailable", "Saved player profile"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("missing %s in %s", want, out.String())
@@ -133,7 +144,7 @@ func TestBoardProfiles(t *testing.T) {
 	if p.BoardID != "north" || p.AccountID != "player" || !b.Enabled("exultimate") || b.Enabled("pit") || !b.UsesKey("rotated-key") || !b.HasTool("pit_take_turn") {
 		t.Fatal("profile lost binding, selection, rotated key or paginated tools")
 	}
-	if first.permissions.Load() != 2 || first.listed.Load() != 2 {
+	if first.permissions.Load() != 3 || first.listed.Load() != 3 {
 		t.Fatal("expected only discovery calls on setup and reconnect")
 	}
 	other := *p
@@ -147,7 +158,7 @@ func TestBoardProfiles(t *testing.T) {
 			t.Errorf("expected %v, got %v", want, err)
 		}
 	}
-	if first.listed.Load() != 2 {
+	if first.listed.Load() != 3 {
 		t.Fatal("discovery continued after rejection")
 	}
 	t.Setenv("AFTERBAUD_MCP_TOKEN", "reflected-key")
@@ -179,5 +190,68 @@ func TestLegacyBoard(t *testing.T) {
 	}
 	if err := run(t.Context(), []string{"scan", "-profile", "missing"}); err == nil {
 		t.Fatal("explicit missing profile fell back to env")
+	}
+}
+
+func TestPasteAndPickGames(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("COMPANION_CONFIG", "")
+	t.Setenv("AFTERBAUD_MCP_URL", "")
+	t.Setenv("AFTERBAUD_MCP_TOKEN", "")
+	f := boardFixture(t, "north")
+	var out bytes.Buffer
+	start := func(input string) error {
+		return setup(t.Context(), []string{"--profile", "home"}, strings.NewReader(f.url+"\n"+input), &out)
+	}
+	path, err := config.PlayerKeyPath("home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range []string{"admin-key\n", "first-key\n"} {
+		if err := start(input); err == nil {
+			t.Fatal("saved rejected or canceled setup")
+		}
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatal("left a key behind")
+		}
+	}
+	if err := start("first-key\n99\n1, 2\n"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"localhost:8080/mcp", "Paste player key (hidden)", "1.   exultimate", "2.   pit", "scan --profile home"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0600 {
+		t.Fatal("key permissions")
+	}
+	dir, err := profile.Dir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "board-home.json"))
+	if err != nil || bytes.Contains(data, []byte("first-key")) || strings.Contains(out.String(), "first-key") {
+		t.Fatal("key exposed")
+	}
+	t.Setenv("AFTERBAUD_MCP_TOKEN", "changed-key")
+	b, p, err := openBoard(t.Context(), "home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if !b.UsesKey("first-key") || !b.Enabled("exultimate") || !b.Enabled("pit") || b.Enabled("offline") {
+		t.Fatal("wrong key or games")
+	}
+	if _, err := profile.EndpointSecret(t.Context(), p.KeyRef, "https://other.example/mcp"); err == nil {
+		t.Fatal("key sent to another board")
+	}
+	if err := start("rotated-key\nall\n"); err == nil {
+		t.Fatal("replaced profile")
+	}
+	if key, err := config.PlayerKey("home", f.url); err != nil || key != "first-key" {
+		t.Fatal("replaced saved key")
 	}
 }
