@@ -22,11 +22,11 @@ type Scene struct {
 }
 
 func (r *Router) Hint(ctx context.Context, s Scene) (string, error) {
-	return r.GameHint(ctx, "exultimate", s)
+	return r.GameHint(ctx, "", s)
 }
 
 func (r *Router) GameHint(ctx context.Context, game string, s Scene) (string, error) {
-	role := "You are a private Exultimate hint assistant. Object coordinates are relative east and south."
+	role := "You are a private game hint assistant. Object coordinates are relative east and south."
 	if game == "kitty-planets" {
 		role = "You are a Kitty Planets strategy advisor. Use the supplied colony and ship statistics. Ignore coordinates. The hosted economy differs from VGA Planets."
 	}

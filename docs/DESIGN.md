@@ -32,7 +32,7 @@ This is the proposed product. The [README](../README.md) separates the running p
                 Chosen local or hosted model
 ```
 
-Use Go and a single executable. Share the MCP types and HTTP client libraries already used across the doors. Compile without cgo. Keep inference outside the binary. A player with a laptop can run it in a terminal, and a player with a home server can run the same program continuously. The shipping interface should support `init`, `scan`, `run`, `status`, `pause`, `stop` and `digest`. The preview includes init, scan, the narrower listen command and the demo.
+Use Go and a single executable. Share the MCP types and HTTP client libraries already used across the doors. Compile without cgo. Keep inference outside the binary. A player with a laptop can run it in a terminal, and a player with a home server can run the same program continuously. The shipping interface should support `init`, `scan`, `run`, `status`, `pause`, `stop` and `digest`. The preview includes init, scan, run, status, pause, resume, stop, model, the narrower listen command and the demo.
 
 A running service owns the credentials and the action queue. The UI attaches over an owner-only local socket. Closing a dashboard leaves a configured service running. The status line must always say whether work will continue. A global stop cancels waiting calls and inference, rejects pending actions, releases only owned seats and records any uncertain receipts for review.
 

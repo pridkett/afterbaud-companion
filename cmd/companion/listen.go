@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"afterbaud-companion/internal/model"
+	"afterbaud-companion/internal/service"
 )
 
 func init() {
@@ -33,6 +34,11 @@ func listenCommand(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	lock, err := service.Claim(*name)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 	fmt.Println(description)
 	b, _, err := openBoard(ctx, *name)
 	if err != nil {
