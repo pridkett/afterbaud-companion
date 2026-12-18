@@ -8,6 +8,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 
 | Command | What works here |
 | --- | --- |
+| `companion dashboard` | [Attach to the player dashboard](docs/DASHBOARD.md) for helper controls, Night Shift and checkouts. |
 | `companion demo` | Offline, interactive 256-color ANSI preview with sample data. Add `-kitty` for the pixel-art banner. |
 | `companion config` | Show setting sources. Use `config init` to create a private TOML template and `config path` to locate it. |
 | `companion init` | Guided or headless setup for a named player profile. |
@@ -24,7 +25,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 
 [Delegate a walk or pickup](docs/DELEGATION.md) using F3 in a compatible Exultimate game.
 
-Model switching in the UI and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
+Use `companion dashboard -profile home` in a second terminal while `companion run -profile home` is running. The demo has no network access. It cannot disconnect a separately running listener.
 
 ## Explore the CLI
 
@@ -228,7 +229,7 @@ This listener never orders or submits. The default game remains Exultimate.
 
 ## Development
 
-Install [AgentTerm](https://github.com/pridkett/agentterm) on your PATH and run `./scripts/check.sh` with Go 1.26.5 or later. It checks formatting, runs tests and vet, builds a standalone binary and drives the offline demo in both ANSI and Kitty profiles. The tests use local fixtures and require no board key or model service.
+Install [AgentTerm](https://github.com/pridkett/agentterm) on your PATH and run `./scripts/check.sh` with Go 1.26.5 or later. It checks formatting, runs tests and vet, builds a standalone binary and drives the demo and live dashboard in both ANSI and Kitty profiles. The tests use local fixtures and require no board key or model service.
 
 To cross-compile for Linux, run
 

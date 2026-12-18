@@ -8,8 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -44,6 +47,7 @@ type Config struct {
 
 // A Router owns a run's budgets. Routes sharing a profile share one counter.
 type Router struct {
+	profiles     map[string]*route
 	routes       map[Task]*route
 	usesBoardKey func(string) bool
 }
@@ -80,7 +84,7 @@ func New(cfg Config) (*Router, error) {
 		}
 		profiles[name] = &route{Profile: p, name: name, timeout: timeout, left: p.CallBudget}
 	}
-	r := &Router{routes: make(map[Task]*route)}
+	r := &Router{profiles: profiles, routes: make(map[Task]*route)}
 	if len(cfg.Tasks) == 0 {
 		return nil, errors.New("configure at least one model task")
 	}
@@ -130,6 +134,10 @@ func LoadForListen(path string, legacyLimit int) (*Router, error) {
 
 func (r *Router) Remaining(task Task) int {
 	p := r.routes[task]
+	return p.remaining()
+}
+
+func (p *route) remaining() int {
 	if p == nil {
 		return 0
 	}
@@ -167,4 +175,38 @@ func (r *Router) Describe(task Task) (string, error) {
 		auth = "model bearer credential"
 	}
 	return fmt.Sprintf("%s via %s (%s) at %s, %s. %d calls left. Live input includes %s.", task, p.name, p.Model, p.Endpoint, auth, r.Remaining(task), fields), nil
+}
+
+// Choice contains public model labels only. Never put a URL, key reference
+// or live request on the service socket.
+type Choice struct {
+	Name, Model   string
+	Local, Active bool
+	Left          int
+}
+
+func (r *Router) Choices() []Choice {
+	var choices []Choice
+	for name, p := range r.profiles {
+		u, _ := url.Parse(p.Endpoint)
+		local := u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback()
+		choices = append(choices, Choice{name, p.Model, local, p == r.routes[Hints], p.remaining()})
+	}
+	sort.Slice(choices, func(i, j int) bool { return choices[i].Name < choices[j].Name })
+	return choices
+}
+
+func (r *Router) CanSelectHints(name string) bool {
+	p := r.profiles[name]
+	return p != nil && p != r.routes[Hints] && p.remaining() > 0
+}
+
+// SelectHints is called by the controller only after joining the worker.
+// Keep every original counter, including when switching back.
+func (r *Router) SelectHints(name string) bool {
+	if !r.CanSelectHints(name) {
+		return false
+	}
+	r.routes[Hints] = r.profiles[name]
+	return true
 }

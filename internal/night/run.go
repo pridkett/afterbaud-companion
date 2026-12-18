@@ -155,7 +155,7 @@ func (r runner) run(ctx context.Context, date string) error {
 			s.ID, s.Day, s.Plan = rand.Text(), day, r.Digest
 			s.Jobs = nil
 			for _, o := range r.Jobs {
-				s.Jobs = append(s.Jobs, Job{Game: o.Game, State: "queued"})
+				s.Jobs = append(s.Jobs, Job{Game: o.Game, State: "queued", Resume: o.Resume, DraftHold: o.HoldShip > 0})
 			}
 		} else if s.Plan != r.Digest || len(s.Jobs) != len(r.Jobs) {
 			return errors.New("use the same plan for this board day")

@@ -11,7 +11,7 @@ var groups = []struct {
 	title string
 	names []string
 }{
-	{"Get started", []string{"demo", "config", "scan", "init", "model"}},
+	{"Get started", []string{"demo", "dashboard", "config", "scan", "init", "model"}},
 	{"Play and private questions", []string{"play", "night", "run", "listen", "status", "pause", "resume", "stop"}},
 	{"Notes and feedback", []string{"notebook", "journal", "report", "outbox", "feedback"}},
 }
@@ -62,6 +62,11 @@ var pages = map[string]page{
 			"play -profile home -game thepit -character Traveller -deterministic",
 			"play -profile home -game lord-native -character Traveller -deterministic",
 			"play -profile home -game usurper-go -character Traveller -deterministic"},
+	},
+	"dashboard": {
+		"[-profile NAME] [-id ID] [-kitty] [-contrast]",
+		"Attach to a player profile in an 80 by 24 terminal. Read local Night Shift and report status even with the helper stopped. Controls affect companion run only.",
+		[]string{"dashboard", "dashboard -profile home -kitty"},
 	},
 	"demo": {
 		"[-kitty]",
