@@ -39,6 +39,16 @@ func playOptions(o *shift.Options) *options {
 	flags.IntVar(&o.Turns, "turns", 64, "maximum game turns or combat choices including retreat")
 	flags.IntVar(&o.RetreatHP, "retreat-hp", 5, "attempt retreat at or below this HP (a loss in The PIT!)")
 	flags.DurationVar(&o.Duration, "duration", 3*time.Minute, "time limit for this job")
+	flags.BoolVar(&o.Trade.Enabled, "trade", false, "allow Trade Wars transit, scanning, docking and commodity trades")
+	flags.StringVar(&o.Trade.Ship, "ship", "", "exact Trade Wars ship name")
+	flags.IntVar(&o.Trade.To, "to", 0, "Trade Wars market sector")
+	flags.IntVar(&o.Trade.SellAt, "sell-at", 0, "optional destination for selling the purchase")
+	flags.IntVar(&o.Trade.Commodity, "commodity", 1, "0 fuel ore, 1 organics, 2 equipment")
+	flags.IntVar(&o.Trade.Quantity, "quantity", 1, "units per Trade Wars order")
+	flags.IntVar(&o.Trade.MaxPrice, "max-price", 30, "maximum purchase credits per unit")
+	flags.IntVar(&o.Trade.MinPrice, "min-price", 1, "minimum sale credits per unit")
+	flags.IntVar(&o.Trade.Cash, "cash-reserve", 100, "credits to keep aboard")
+	flags.IntVar(&o.Trade.Fuel, "fuel-reserve", 0, "units of fuel ore to keep aboard")
 	return opts
 }
 

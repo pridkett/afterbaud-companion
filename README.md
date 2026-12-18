@@ -13,7 +13,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion init` | Guided or headless setup for a named player profile. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
 | `companion model show` or `companion model check` | Inspect a task route offline or send one synthetic request. |
-| `companion play` | [Fight one trainee in The PIT!](docs/PLAY.md) or [check SRE spending](docs/SRE.md) with a turn budget, private notes and optional checkout delivery. |
+| `companion play` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md) or [Trade Wars](docs/TRADEWARS.md) with a turn budget, private notes and optional checkout delivery. |
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
 | `companion status`, `pause`, `resume`, `stop` | Inspect and control the service locally. |
 | `companion report`, `companion outbox` | [Preview, approve, send and reconcile player checkouts](docs/REPORT.md). |

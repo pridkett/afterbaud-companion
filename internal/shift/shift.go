@@ -18,6 +18,7 @@ import (
 	"afterbaud-companion/internal/policy"
 	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/report"
+	"afterbaud-companion/internal/structured"
 )
 
 type Board interface {
@@ -27,6 +28,7 @@ type Board interface {
 }
 
 type Options struct {
+	Trade                                     TradeOptions
 	Game, Character, Galaxy                   string
 	FoodPlanetCredits                         int
 	Create, Resume, Heal, File, Deterministic bool
@@ -42,15 +44,22 @@ type adapter func(*session) console.Options
 var games = map[string]adapter{}
 
 func register(id string, a adapter) {
-	if games[id] != nil {
+	if games[id] != nil || jobs[id] != nil {
 		panic("duplicate shift adapter")
 	}
 	games[id] = a
 }
 
 func (o Options) Validate() error {
-	if games[o.Game] == nil || strings.TrimSpace(o.Character) == "" {
+	if (games[o.Game] == nil && jobs[o.Game] == nil) || strings.TrimSpace(o.Character) == "" {
 		return errors.New("choose a supported -game and exact -character")
+	}
+	if o.Game == "tradewars-go" {
+		if err := o.validateTrade(); err != nil {
+			return err
+		}
+	} else if o.Trade.Enabled {
+		return errors.New("-trade requires -game tradewars-go")
 	}
 	if o.Game == "sre" {
 		if strings.TrimSpace(o.Galaxy) == "" || strings.TrimSpace(o.Galaxy) != o.Galaxy || o.Create || o.Heal || o.FoodPlanetCredits < 0 {
@@ -118,7 +127,7 @@ func (s *session) choose(ctx context.Context, t model.Turn) (string, error) {
 	var choice string
 	err := s.run.Dispatch(ctx, op, func(ctx context.Context) error {
 		seat, err := s.board.Presence(ctx, s.opts.Game)
-		if err != nil || !seat.Console || seat.Terminal {
+		if err != nil || seat.Terminal || (jobs[s.opts.Game] == nil && !seat.Console) {
 			return policy.ErrDenied
 		}
 		s.result.Calls++
@@ -154,11 +163,11 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		return empty, journal.ErrPending
 	}
 	s := &session{opts: o, router: router, board: b}
-	allowed := policy.Play
+	allowed := policy.Play | policy.Observe
 	if o.Create {
 		allowed |= policy.Register
 	}
-	if o.Heal || o.BuyRegion || o.FoodPlanetCredits > 0 {
+	if o.Heal || o.Trade.Enabled || o.BuyRegion || o.FoodPlanetCredits > 0 {
 		allowed |= policy.Purchase
 	}
 	if !o.Deterministic {
@@ -179,7 +188,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		return empty, err
 	}
 	limits := policy.Limits{Turns: o.Turns, Duration: o.Duration, Calls: o.Calls, SpendMicros: o.SpendMicros}
-	s.run, err = policy.New(policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: limits}, policy.Play|policy.Register|policy.Purchase|policy.Infer, refresh)
+	s.run, err = policy.New(policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: limits}, policy.Observe|policy.Play|policy.Register|policy.Purchase|policy.Infer, refresh)
 	if err != nil {
 		return empty, err
 	}
@@ -192,15 +201,11 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		return empty, err
 	}
 
-	options := games[o.Game](s)
-	if o.Create {
-		options.Open.Action |= policy.Register
-	}
 	s.result = Result{ID: rand.Text(), Status: "blocked", Report: "checkout unsaved"}
 	if o.Started != nil {
 		o.Started(s.result.ID)
 	}
-	c := console.Play(ctx, b, s.run, log, options)
+	c := s.play(ctx, log)
 	s.result.Console = c
 	if c.Reason != console.Completed || c.Pending || !c.Closed {
 		if o.Game == "sre" && s.result.Status == "finished" {
@@ -211,7 +216,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		}
 		s.result.Recap = strings.TrimSpace(s.result.Recap + " " + c.Reason)
 	}
-	if s.result.Status != "finished" {
+	if s.result.Status != "finished" && s.next == "" {
 		s.next = "Review the game and journal before authorizing another job."
 	}
 	notes := notebook.Update{Recap: s.result.Recap}
@@ -238,7 +243,14 @@ func (s *session) checkout(ctx context.Context, b Board, p profile.Profile, day 
 		if c.Steps == 0 {
 			problem.Tool, problem.Action = "open_console", "open console"
 		}
+		if jobs[s.opts.Game] != nil {
+			problem.Tool, problem.Action, problem.Expected = "action", "submit action", "action receipt"
+		}
 		switch reason {
+		case structured.Unsupported:
+			problem.Tool, problem.Action, problem.Expected, problem.Observed = "status", "read state", "current state", "schema mismatch"
+		case structured.Invalid:
+			problem.Tool, problem.Action, problem.Expected, problem.Observed = "status", "read state", "current state", "incomplete reply"
 		case console.Busy:
 			problem = report.Problem{Tool: "afterbaud_game_presence", Action: "check seat", Expected: "seat availability", Observed: "seat busy"}
 		case console.Pending:
