@@ -12,10 +12,10 @@ import (
 // the parser's own flag names, descriptions and defaults.
 type options struct {
 	*flag.FlagSet
-	profile, models, task, game, character, out, dial, reason string
-	url, keyRef, games, name, id                              string
-	value, limit, remaining                                   int
-	kitty, headless, force                                    bool
+	profile, models, task, game, character, galaxy, out, dial, reason string
+	url, keyRef, games, name, id                                      string
+	value, limit, remaining                                           int
+	kitty, headless, force                                            bool
 }
 
 func optionsFor(topic string) *options {
@@ -50,7 +50,7 @@ func optionsFor(topic string) *options {
 	case "model":
 		o.StringVar(&o.task, "task", "hints", "Choose a `task` from hints, planning or summaries.")
 	case "listen":
-		o.StringVar(&o.game, "game", "exultimate", "Game `ID`, either exultimate or kitty-planets.")
+		o.StringVar(&o.game, "game", "exultimate", "Installation `ID` with listen support from scan.")
 		o.IntVar(&o.limit, "limit", 10, "Cap model calls at `N` for this launch. A smaller profile budget still applies.")
 	case "run":
 		o.StringVar(&o.name, "name", "Companion", "Helper `name` shown in the game, 1 to 48 printable bytes.")
@@ -65,6 +65,7 @@ func optionsFor(topic string) *options {
 		}
 	case "notebook", "journal":
 		o.StringVar(&o.game, "game", "", "Enabled installation `ID` from scan. Required.")
+		o.StringVar(&o.galaxy, "galaxy", "", "Exact galaxy for SRE visits.")
 		o.StringVar(&o.character, "character", "", "Exact in-game `name`. Required.")
 		switch action {
 		case "export":

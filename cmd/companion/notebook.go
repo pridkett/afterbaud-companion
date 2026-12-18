@@ -10,6 +10,7 @@ import (
 
 	"afterbaud-companion/internal/notebook"
 	"afterbaud-companion/internal/profile"
+	"afterbaud-companion/internal/shift"
 )
 
 func init() {
@@ -37,7 +38,7 @@ func manageNotebook(args []string, in io.Reader) error {
 	if err != nil {
 		return err
 	}
-	book, err := notebook.Open(p, flags.game, flags.character)
+	book, err := notebook.Open(p, flags.game, shift.CharacterKey(flags.galaxy, flags.character))
 	if err != nil {
 		return err
 	}

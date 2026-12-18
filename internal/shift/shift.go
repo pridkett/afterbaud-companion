@@ -18,6 +18,7 @@ import (
 	"afterbaud-companion/internal/policy"
 	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/report"
+	"afterbaud-companion/internal/structured"
 )
 
 type Board interface {
@@ -27,8 +28,11 @@ type Board interface {
 }
 
 type Options struct {
-	Game, Character                           string
+	Trade                                     TradeOptions
+	Game, Character, Galaxy                   string
+	FoodPlanetCredits                         int
 	Create, Resume, Heal, File, Deterministic bool
+	BuyRegion                                 bool
 	Started                                   func(id string)
 	CallMicros, SpendMicros                   int64
 	Calls, Turns, RetreatHP                   int
@@ -40,15 +44,41 @@ type adapter func(*session) console.Options
 var games = map[string]adapter{}
 
 func register(id string, a adapter) {
-	if games[id] != nil {
+	if games[id] != nil || jobs[id] != nil {
 		panic("duplicate shift adapter")
 	}
 	games[id] = a
 }
 
 func (o Options) Validate() error {
-	if games[o.Game] == nil || strings.TrimSpace(o.Character) == "" {
+	if (games[o.Game] == nil && jobs[o.Game] == nil) || strings.TrimSpace(o.Character) == "" {
 		return errors.New("choose a supported -game and exact -character")
+	}
+	if o.Game == "tradewars-go" {
+		if err := o.validateTrade(); err != nil {
+			return err
+		}
+	} else if o.Trade.Enabled {
+		return errors.New("-trade requires -game tradewars-go")
+	}
+	if o.Game == "sre" {
+		if strings.TrimSpace(o.Galaxy) == "" || strings.TrimSpace(o.Galaxy) != o.Galaxy || o.Create || o.Heal || o.FoodPlanetCredits < 0 {
+			return errors.New("SRE requires an exact -galaxy and an existing empire, without -create or -heal, and a nonnegative credit cap")
+		}
+	} else if o.Galaxy != "" || o.FoodPlanetCredits != 0 {
+		return errors.New("use -galaxy and -food-planet-credits only with sre")
+	}
+	if o.Game == breID {
+		if o.Create || o.Heal || o.Resume && o.BuyRegion {
+			return errors.New("use an existing BRE realm and authorize purchases only for a fresh year")
+		}
+	} else if o.BuyRegion {
+		return errors.New("-buy-region requires native BRE")
+	}
+	pit := o.Game == "thepit" || o.Game == "thepit-go"
+	if o.Heal && !pit || o.Resume && !pit && o.Game != breID ||
+		o.Create && !pit && o.Game != "tradewars-go" && o.Game != "usurper" && o.Game != "usurper-go" {
+		return errors.New("selected adapter does not support these registration, healing or resume options")
 	}
 	if o.Create && o.Resume {
 		return errors.New("use -resume only for an existing fighter, without -create")
@@ -102,7 +132,7 @@ func (s *session) choose(ctx context.Context, t model.Turn) (string, error) {
 	var choice string
 	err := s.run.Dispatch(ctx, op, func(ctx context.Context) error {
 		seat, err := s.board.Presence(ctx, s.opts.Game)
-		if err != nil || !seat.Console || seat.Terminal {
+		if err != nil || seat.Terminal || (jobs[s.opts.Game] == nil && !seat.Console) {
 			return policy.ErrDenied
 		}
 		s.result.Calls++
@@ -116,7 +146,15 @@ func (s *session) choose(ctx context.Context, t model.Turn) (string, error) {
 // keys, costs, model candidates and sanitized recap text.
 func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *model.Router) (Result, error) {
 	var empty Result
-	if err := o.Validate(); err != nil {
+	family := familyFor(b, o.Game)
+	if family == "" {
+		return empty, errors.New("unsupported game or schema drift. Check companion scan")
+	}
+	// Validate family-specific permissions while preserving the actual
+	// installation in policy, grants, journals, notes and checkouts.
+	check := o
+	check.Game = family
+	if err := check.Validate(); err != nil {
 		return empty, err
 	}
 	if !o.Deterministic && (router == nil || router.Remaining(model.Planning) == 0) {
@@ -128,7 +166,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	}
 	ctx, cancel := context.WithTimeout(ctx, o.Duration)
 	defer cancel()
-	t := policy.Target{Board: board, Account: account, Game: o.Game, Character: o.Character}
+	t := policy.Target{Board: board, Account: account, Game: o.Game, Character: CharacterKey(o.Galaxy, o.Character)}
 	log, err := journal.Open(t)
 	if err != nil {
 		return empty, err
@@ -138,11 +176,11 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		return empty, journal.ErrPending
 	}
 	s := &session{opts: o, router: router, board: b}
-	allowed := policy.Play
+	allowed := policy.Play | policy.Observe
 	if o.Create {
 		allowed |= policy.Register
 	}
-	if o.Heal {
+	if o.Heal || o.Trade.Enabled || o.BuyRegion || o.FoodPlanetCredits > 0 {
 		allowed |= policy.Purchase
 	}
 	if !o.Deterministic {
@@ -163,38 +201,41 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		return empty, err
 	}
 	limits := policy.Limits{Turns: o.Turns, Duration: o.Duration, Calls: o.Calls, SpendMicros: o.SpendMicros}
-	s.run, err = policy.New(policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: limits}, policy.Play|policy.Register|policy.Purchase|policy.Infer, refresh)
+	s.run, err = policy.New(policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: limits}, policy.Observe|policy.Play|policy.Register|policy.Purchase|policy.Infer, refresh)
 	if err != nil {
 		return empty, err
 	}
-	s.book, err = notebook.Open(p, o.Game, o.Character)
+	s.book, err = notebook.Open(p, o.Game, t.Character)
 	if err != nil {
 		return empty, err
 	}
-	if _, err = s.book.Prepare(); err != nil {
+	previous, err := s.book.Prepare()
+	if err != nil {
 		return empty, err
 	}
 
-	options := games[o.Game](s)
-	if o.Create {
-		options.Open.Action |= policy.Register
-	}
 	s.result = Result{ID: rand.Text(), Status: "blocked", Report: "checkout unsaved"}
 	if o.Started != nil {
 		o.Started(s.result.ID)
 	}
-	c := console.Play(ctx, b, s.run, log, options)
+	c := s.play(ctx, log, family)
 	s.result.Console = c
 	if c.Reason != console.Completed || c.Pending || !c.Closed {
+		if family == "sre" && s.result.Status == "finished" {
+			s.result.Recap = "Visit unconfirmed. Check saved spending before retrying."
+		}
 		if c.Steps > 0 {
 			s.result.Status = "paused"
 		}
 		s.result.Recap = strings.TrimSpace(s.result.Recap + " " + c.Reason)
 	}
-	if s.result.Status != "finished" {
+	if s.result.Status != "finished" && s.next == "" {
 		s.next = "Review the game and journal before authorizing another job."
 	}
-	notes := notebook.Update{Recap: s.result.Recap, Goals: s.next}
+	notes := notebook.Update{Recap: s.result.Recap}
+	if previous.Goals == "" {
+		notes.Goals = s.next
+	}
 	if c.Pending {
 		notes.Issue = "Unresolved action. Check the journal and seat before further play."
 	}
@@ -215,7 +256,14 @@ func (s *session) checkout(ctx context.Context, b Board, p profile.Profile, day 
 		if c.Steps == 0 {
 			problem.Tool, problem.Action = "open_console", "open console"
 		}
+		if jobs[s.opts.Game] != nil {
+			problem.Tool, problem.Action, problem.Expected = "action", "submit action", "action receipt"
+		}
 		switch reason {
+		case structured.Unsupported:
+			problem.Tool, problem.Action, problem.Expected, problem.Observed = "status", "read state", "current state", "schema mismatch"
+		case structured.Invalid:
+			problem.Tool, problem.Action, problem.Expected, problem.Observed = "status", "read state", "current state", "incomplete reply"
 		case console.Busy:
 			problem = report.Problem{Tool: "afterbaud_game_presence", Action: "check seat", Expected: "seat availability", Observed: "seat busy"}
 		case console.Pending:

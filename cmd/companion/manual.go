@@ -27,8 +27,14 @@ var children = map[string][]string{
 var pages = map[string]page{
 	"play": {
 		"-game ID -character NAME [options]",
-		"Play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags.",
-		[]string{"play -profile home -game thepit -character Traveller -deterministic"},
+		"For the-realms, use the full ruler ID to explore one safe hex. For tradewars-go, authorize one route with -trade, -ship and -to. Add -sell-at for a second port. For sre, specify -galaxy and the exact empire name. A positive -food-planet-credits cap allows one food planet during saved phase 11. In bre-native, play one economic year with an existing realm. Use -buy-region only for a new year or -resume to finish spending without purchasing. Use your exact character name to play one PIT! trainee bout, LORD forest search or Usurper solo dungeon encounter. Defeat can cost gold. The PIT! deposits pocket gold when possible and counts retreat as a loss. Usurper retreat can fail and cost HP. With -create, Usurper registers a female Troll Barbarian if needed. Register in LORD yourself. Choose -deterministic or supply a planning route and -call-micros. Use -file for report delivery.",
+		[]string{"play -game the-realms -character ruler:EXACT_ID -turns 24 -deterministic",
+			"play -game tradewars-go -character Scout -ship Pioneer -trade -to 124 -turns 12 -deterministic",
+			"play -game sre -galaxy Renegade -character Testonia -deterministic",
+			"play -profile home -game bre-native -character Example -deterministic -buy-region",
+			"play -profile home -game thepit -character Traveller -deterministic",
+			"play -profile home -game lord-native -character Traveller -deterministic",
+			"play -profile home -game usurper-go -character Traveller -deterministic"},
 	},
 	"demo": {
 		"[-kitty]",
@@ -52,7 +58,7 @@ var pages = map[string]page{
 	},
 	"scan": {
 		"[-profile NAME]",
-		"Connect to the board and list installation IDs, tool prefixes, grants and capabilities. Discovery opens no console and spends no turns. A missing grant and a worker with no advertised tools are different problems. Check the player key first.",
+		"List grants and support for advice, solo play, sharing and reporting. Use the installation ID with -game, even when the adapter has another name. Terminal-only entries are informational. Discovery opens no console and spends no turns.",
 		[]string{"scan", "scan -profile home"},
 	},
 	"init": {
@@ -77,7 +83,7 @@ var pages = map[string]page{
 	},
 	"run": {
 		"[-profile NAME] [-name NAME] [-models FILE]",
-		"Keep this process running on macOS or Linux. A saved profile and version 1 board tools are required. Select the helper in a game and invite it for tips. Waiting costs no calls. Use another terminal for status, pause, resume or stop. Ctrl+C ends the helper.",
+		"Keep this process running on macOS or Linux. A saved profile and version 1 board tools are required. Invite the helper in a game or choose A in the board door menu where available to ask without sending a game scene. Waiting costs no calls. Use another terminal for status, pause, resume or stop. Ctrl+C ends the helper.",
 		[]string{"run -profile home -name Laptop", "status -profile home", "stop -profile home"},
 	},
 	"listen": {

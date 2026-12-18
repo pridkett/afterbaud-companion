@@ -34,3 +34,16 @@ func TestSingleTask(t *testing.T) {
 		t.Fatal("tip became task")
 	}
 }
+
+func TestTaskSchema(t *testing.T) {
+	for _, kind := range []string{`"object"`, `["object","null"]`, `["null","object"]`, `["null","array"]`, `["object","string"]`} {
+		raw := []byte(`{"type":` + kind + `,"properties":{"operation":{"type":"string"},"handle":{"type":"string"}},"required":["operation","handle"],"additionalProperties":false}`)
+		want := kind == `"object"` || kind == `["object","null"]` || kind == `["null","object"]`
+		if taskSchema(raw) != want {
+			t.Error(kind)
+		}
+	}
+	if taskSchema([]byte(`{"type":"object","properties":{"operation":{"type":"string"}},"required":["operation"]}`)) {
+		t.Fatal("missing handle")
+	}
+}

@@ -110,13 +110,11 @@ func (b *Board) callHelper(ctx context.Context, tool string, in, out any) error 
 }
 
 func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) error {
-	for _, name := range []string{registerTool, syncTool, replyTool, leaveTool} {
-		if !b.HasTool(name) {
-			return errLegacy
-		}
+	if !b.bridge() {
+		return errLegacy
 	}
 	for _, id := range h.Profile.Games {
-		if !b.Enabled(id) {
+		if !b.hasRight(id, "read") {
 			return errors.New("installation no longer authorized")
 		}
 	}
@@ -149,7 +147,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 			return errors.New("invalid lease update")
 		}
 		for _, q := range u.Events {
-			if !q.supported() || !b.Enabled(q.Game) || !slices.Contains(u.Games, q.Game) ||
+			if !q.supported() || (q.Task != nil && !b.taskBridge()) || !b.Enabled(q.Game) || !slices.Contains(u.Games, q.Game) ||
 				q.Invite == "" || q.ID == "" || q.Generation == 0 || q.TTL <= 0 || q.TTL > 3600 {
 				continue
 			}
@@ -266,10 +264,14 @@ func startHint(ctx context.Context, r *model.Router, q question) *job {
 		}
 		scene := q.Scene
 		scene.Question = q.Text
+		game := q.Game
 		if scene.Panel == "" {
-			scene.Panel = q.Game
+			// The board menu overlay sends a question without a game
+			// scene. Do not infer a location, reveal the ID or send objects.
+			game = ""
+			scene = model.Scene{Question: q.Text, Panel: "private question"}
 		}
-		answer, err := r.GameHint(ctx, q.Game, scene)
+		answer, err := r.GameHint(ctx, game, scene)
 		if err == nil {
 			j.answer = answer
 		}

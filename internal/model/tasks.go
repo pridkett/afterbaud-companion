@@ -27,6 +27,9 @@ func (r *Router) Hint(ctx context.Context, s Scene) (string, error) {
 
 func (r *Router) GameHint(ctx context.Context, game string, s Scene) (string, error) {
 	role := "You are a private game hint assistant. Object coordinates are relative east and south."
+	if game == "tradewars-go" {
+		role = "Give private Trade Wars route advice from this ship prompt. Ignore coordinates. Parenthesized exits are uncharted. Warps are directed. B means port buys, S sells, in fuel ore, organics, equipment order. Do not invent prices or safe returns."
+	}
 	if game == "kitty-planets" {
 		role = "You are a Kitty Planets strategy advisor. Use the supplied colony and ship statistics. Ignore coordinates. The hosted economy differs from VGA Planets."
 	}
