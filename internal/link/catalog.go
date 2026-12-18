@@ -67,7 +67,11 @@ func (b *Board) CatalogWithSolo(solo func(*Board, string) string) []string {
 		if read && b.HasTool(registerTool) && !bridge {
 			notes = append(notes, "incompatible private bridge")
 		}
-		row := fmt.Sprintf("%s  %s  %s  advice=%s solo=%s sharing=no reporting=%s", g.ID, g.Prefix, strings.Join(g.Rights, ","), advice, play, reporting)
+		sharing := "no"
+		if read && write && family == "exultimate" && b.taskBridge() {
+			sharing = "F3-if-offered"
+		}
+		row := fmt.Sprintf("%s  %s  %s  advice=%s solo=%s sharing=%s reporting=%s", g.ID, g.Prefix, strings.Join(g.Rights, ","), advice, play, sharing, reporting)
 		if len(notes) > 0 {
 			row += "  " + strings.Join(notes, ", ")
 		}

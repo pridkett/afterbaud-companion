@@ -373,3 +373,59 @@ func TestAutonomousShiftRenamed(t *testing.T) {
 		t.Fatalf("renamed job: %s", strings.ReplaceAll(string(out), f.token, "[redacted]"))
 	}
 }
+
+// Run the actual queue twice with the same board day. The second process
+// must keep the first visit and spend no more turns, reports or model calls.
+func TestAutonomousShiftNight(t *testing.T) {
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.DiscardHandler))
+	defer slog.SetDefault(old)
+	for _, scenario := range []string{"normal", "terminal", "crash"} {
+		t.Run(scenario, func(t *testing.T) {
+			s := &shiftTrace{t: t, fault: scenario, child: make(chan *os.Process, 1)}
+			f := newFixtureWithFilter(t, "thepit", s.filter)
+			f.setup(t)
+			plan := filepath.Join(f.home, "night.json")
+			if err := os.WriteFile(plan, []byte(`[["-game","thepit","-character","Traveller","-create","-heal","-calls","64","-call-micros","1","-spend-micros","64","-file"]]`), 0600); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{"night", "once", "-plan", plan, "-models", s.planner(t, f)}
+			first := f.companion(t, "", args...)
+			var out bytes.Buffer
+			first.Stdout, first.Stderr = &out, &out
+			if err := first.Start(); err != nil {
+				t.Fatal(err)
+			}
+			s.child <- first.Process
+			err := first.Wait()
+			if (err == nil) != (scenario == "normal") {
+				t.Fatalf("first exit %v, %s", err, strings.ReplaceAll(out.String(), f.token, "[redacted]"))
+			}
+			s.Lock()
+			calls, steps, reports := s.calls, s.steps, f.reports.Load()
+			if s.leave != nil {
+				s.leave()
+			}
+			s.Unlock()
+			again, err := f.companion(t, "", args...).CombinedOutput()
+			if (err == nil) != (scenario == "normal") || !bytes.Contains(again, []byte("Visit ")) {
+				t.Fatal("missing restart recap")
+			}
+			s.Lock()
+			defer s.Unlock()
+			if s.opens != 1 || s.closes != 1 || calls < 1 || steps < 1 || calls != s.calls || steps != s.steps || reports != f.reports.Load() {
+				t.Fatal("unsafe restart")
+			}
+			if scenario == "normal" && (reports != 1 || !bytes.Contains(again, []byte("checkout verified"))) {
+				t.Fatal("unverified checkout")
+			}
+			if scenario == "terminal" && (reports != 0 || calls != 1 || s.combat != 0) {
+				t.Fatal("ignored takeover")
+			}
+			if scenario == "crash" && (reports != 1 || !bytes.Contains(again, []byte("interrupted"))) {
+				t.Fatal("lost crash state")
+			}
+			t.Logf("MCP=%d seats=%d/%d steps=%d model=%d checkouts=%d", f.requests.Load(), s.opens, s.closes, steps, calls, reports)
+		})
+	}
+}

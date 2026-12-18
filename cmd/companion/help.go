@@ -116,14 +116,36 @@ func (d display) line(label, body string, indent int, shell bool) {
 	emit("")
 }
 
+// Pair short entries on a standard BBS screen. Longer commands keep a
+// full row, and narrow terminals retain the original wrapping summaries.
+var indexLabels = map[string]string{
+	"demo": "Offline dashboard", "config": "Local settings", "scan": "Check game access",
+	"init": "Save a player profile", "model": "Check a model route",
+	"feedback": "Fetch SysOp activity", "night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
+	"status": "Check helper state", "pause": "Suspend the helper", "resume": "Reconnect the helper", "stop": "End the helper",
+	"notebook": "Player notes and goals", "journal": "Check pending actions", "report": "Review a game report", "outbox": "Verify report delivery",
+}
+
+func (d display) commandRows(names []string) {
+	for len(names) > 0 {
+		name := names[0]
+		names = names[1:]
+		if d.width >= 80 && len(names) > 0 && indexLabels[name] != "" && indexLabels[names[0]] != "" {
+			next := names[0]
+			names = names[1:]
+			fmt.Fprintf(d, "  %s%-*s  %s%s\n", d.paint("36", fmt.Sprintf("%-12s", name)), d.width/2-14, indexLabels[name], d.paint("36", fmt.Sprintf("%-12s", next)), indexLabels[next])
+			continue
+		}
+		d.line(name, commands[name].summary, 14, false)
+	}
+}
+
 func (d display) overview() {
 	d.title("")
 	d.line("", "companion [--color=auto|always|never] COMMAND [options]", 2, false)
 	for _, group := range groups {
 		fmt.Fprintln(d, d.paint("1;35", strings.ToUpper(group.title)))
-		for _, name := range group.names {
-			d.line(name, commands[name].summary, 14, false)
-		}
+		d.commandRows(group.names)
 	}
 	d.line("Guides", "companion help COMMAND [ACTION] | start | environment | all", 14, false)
 }

@@ -44,6 +44,7 @@ type update struct {
 }
 
 type question struct {
+	Task       *proposal   `json:"task,omitempty"`
 	Kind       string      `json:"kind"`
 	Game       string      `json:"game"`
 	Invite     string      `json:"invite"`
@@ -146,7 +147,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 			return errors.New("invalid lease update")
 		}
 		for _, q := range u.Events {
-			if q.Kind != "question" || q.Mode != "tips" || !b.Enabled(q.Game) || !slices.Contains(u.Games, q.Game) ||
+			if !q.supported() || (q.Task != nil && !b.taskBridge()) || !b.Enabled(q.Game) || !slices.Contains(u.Games, q.Game) ||
 				q.Invite == "" || q.ID == "" || q.Generation == 0 || q.TTL <= 0 || q.TTL > 3600 {
 				continue
 			}
@@ -165,7 +166,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 		if active != nil {
 			select {
 			case <-active.done:
-				answer := active.answer
+				answer, accepted := active.answer, active.accepted
 				q := active.q
 				active.cancel()
 				active = nil
@@ -178,7 +179,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 					}
 					// A withdrawn question can race delivery. Discard that
 					// answer and let sync validate the lease for other invites.
-					if err := b.deliver(ctx, ref, q, answer); err != nil && !errors.Is(err, errDeclined) {
+					if err := b.deliver(ctx, ref, q, answer, accepted); err != nil && !errors.Is(err, errDeclined) {
 						return err
 					}
 				}
@@ -241,16 +242,26 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 }
 
 type job struct {
-	q      question
-	cancel context.CancelFunc
-	done   chan struct{}
-	answer string
+	q        question
+	cancel   context.CancelFunc
+	done     chan struct{}
+	answer   string
+	accepted bool
 }
 
 func startHint(ctx context.Context, r *model.Router, q question) *job {
 	ctx, cancel := context.WithDeadline(ctx, q.deadline)
 	j := &job{q: q, cancel: cancel, done: make(chan struct{})}
 	go func() {
+		defer close(j.done)
+		if q.Task != nil {
+			j.answer = "Declined this task."
+			if q.supported() && r.Consider(ctx, q.Task.Operation, q.Scene.Objects[0]) {
+				j.accepted = true
+				j.answer = "Ready for the game to recheck this task."
+			}
+			return
+		}
 		scene := q.Scene
 		scene.Question = q.Text
 		game := q.Game
@@ -264,7 +275,6 @@ func startHint(ctx context.Context, r *model.Router, q question) *job {
 		if err == nil {
 			j.answer = answer
 		}
-		close(j.done)
 	}()
 	return j
 }
@@ -274,16 +284,28 @@ func (j *job) stop() {
 	<-j.done
 }
 
-func (b *Board) deliver(ctx context.Context, ref leaseRef, q question, text string) error {
+func (b *Board) deliver(ctx context.Context, ref leaseRef, q question, text string, accepted bool) error {
+	var task *proposal
+	if accepted {
+		if !q.supported() || q.Task == nil {
+			return errDeclined
+		}
+		read, write, err := b.RefreshGrant(ctx, q.Game)
+		if err != nil || !read || !write {
+			return errDeclined
+		}
+		task = q.Task
+	}
 	id := rand.Text()
 	request := struct {
 		leaseRef
-		Invite     string `json:"invite"`
-		Generation uint64 `json:"generation"`
-		Question   string `json:"question_id"`
-		Reply      string `json:"reply_id"`
-		Text       string `json:"text"`
-	}{ref, q.Invite, q.Generation, q.ID, id, text}
+		Invite     string    `json:"invite"`
+		Generation uint64    `json:"generation"`
+		Question   string    `json:"question_id"`
+		Reply      string    `json:"reply_id"`
+		Text       string    `json:"text"`
+		Task       *proposal `json:"task,omitempty"`
+	}{ref, q.Invite, q.Generation, q.ID, id, text, task}
 	var out struct {
 		Version  int    `json:"version"`
 		Reply    string `json:"reply_id"`

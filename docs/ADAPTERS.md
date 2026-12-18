@@ -20,7 +20,8 @@ selects a job.
 | `advice=board` | Register a private helper with a Player read grant and the board's four version 1 tools. An invitation is still required. |
 | `advice=listen(...)` | Answer submitted questions through a compatible worker with read and write access. A plus sign means both advice paths are available. |
 | `solo=...` | A compiled adapter recognizes this installation and the board advertises seat and activity tools. The job still verifies ownership, limits and the live game state. |
-| `sharing=no` | This client cannot take shared actions. A tips invitation grants no gameplay control. |
+| `sharing=F3-if-offered` | The board accepts [typed tasks](DELEGATION.md) and the game advertises Exultimate advice tools. Check for F3 in the live game. |
+| `sharing=no` | Shared tasks are unavailable. A tips invitation grants no gameplay control. |
 | `reporting=yes` | The board offers activity and checkout tools with a player write grant. Filing still requires approval and available quota. |
 
 ## Ask without launching a game

@@ -33,7 +33,9 @@ type Options struct {
 	FoodPlanetCredits                         int
 	Create, Resume, Heal, File, Deterministic bool
 	BuyRegion                                 bool
-	Started                                   func(id string)
+	Started                                   func(id string) error
+	BeforeAction                              func(context.Context) error
+	BoardDay                                  string
 	CallMicros, SpendMicros                   int64
 	Calls, Turns, RetreatHP                   int
 	Duration                                  time.Duration
@@ -77,7 +79,7 @@ func (o Options) Validate() error {
 	}
 	pit := o.Game == "thepit" || o.Game == "thepit-go"
 	if o.Heal && !pit || o.Resume && !pit && o.Game != breID ||
-		o.Create && !pit && o.Game != "tradewars-go" && o.Game != "usurper" && o.Game != "usurper-go" {
+		o.Create && !pit && o.Game != "exultimate" && o.Game != "tradewars-go" && o.Game != "usurper" && o.Game != "usurper-go" {
 		return errors.New("selected adapter does not support these registration, healing or resume options")
 	}
 	if o.Create && o.Resume {
@@ -95,6 +97,7 @@ func (o Options) Validate() error {
 type Result struct {
 	ID, Status, Recap, Report string
 	Calls                     int
+	Unconfirmed               bool
 	Console                   console.Result
 }
 
@@ -187,6 +190,11 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		allowed |= policy.Infer
 	}
 	refresh := func(ctx context.Context) (policy.Authority, error) {
+		if o.BeforeAction != nil {
+			if err := o.BeforeAction(ctx); err != nil {
+				return policy.Authority{}, err
+			}
+		}
 		r, w, err := b.RefreshGrant(ctx, o.Game)
 		if err != nil || !r || !w {
 			return policy.Authority{}, policy.ErrDenied
@@ -199,6 +207,9 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	day, err := b.BoardDay(ctx, o.Game)
 	if err != nil {
 		return empty, err
+	}
+	if o.BoardDay != "" && day != o.BoardDay {
+		return empty, errors.New("board day changed before entry")
 	}
 	limits := policy.Limits{Turns: o.Turns, Duration: o.Duration, Calls: o.Calls, SpendMicros: o.SpendMicros}
 	s.run, err = policy.New(policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: limits}, policy.Observe|policy.Play|policy.Register|policy.Purchase|policy.Infer, refresh)
@@ -216,7 +227,9 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 
 	s.result = Result{ID: rand.Text(), Status: "blocked", Report: "checkout unsaved"}
 	if o.Started != nil {
-		o.Started(s.result.ID)
+		if err := o.Started(s.result.ID); err != nil {
+			return empty, err
+		}
 	}
 	c := s.play(ctx, log, family)
 	s.result.Console = c
@@ -298,6 +311,7 @@ func (s *session) checkout(ctx context.Context, b Board, p profile.Profile, day 
 	}
 	status, err := outbox.Submit(ctx, b, p, r.ID)
 	if err != nil {
+		r.Unconfirmed = true
 		r.Report = fmt.Sprintf("checkout unconfirmed (%d/%d)", status.Filed, status.Total)
 		return err
 	}

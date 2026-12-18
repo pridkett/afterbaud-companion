@@ -13,7 +13,8 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion init` | Guided or headless setup for a named player profile. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
 | `companion model show` or `companion model check` | Inspect a task route offline or send one synthetic request. |
-| `companion play` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md), [Trade Wars](docs/TRADEWARS.md) or [The Realms](docs/REALMS.md) with a turn budget, private notes and optional checkout delivery. |
+| `companion play` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md), [Trade Wars](docs/TRADEWARS.md), [The Realms](docs/REALMS.md) or [headless Exultimate](docs/HEADLESS.md) with a turn budget, private notes and optional checkout delivery. |
+| `companion night` | [Preview and schedule game visits](docs/NIGHT.md), run once, pause, skip or review the latest board day. |
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
 | `companion status`, `pause`, `resume`, `stop` | Inspect and control the service locally. |
 | `companion report`, `companion outbox` | [Preview, approve, send and reconcile player checkouts](docs/REPORT.md). |
@@ -21,7 +22,9 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion journal` | Review [recent receipts and pending game actions](docs/JOURNAL.md) offline. |
 | `companion listen` | A foreground, tips-only listener for Exultimate or Kitty Planets. It waits for a submitted question, asks a configured model and delivers the answer privately. |
 
-Scheduling, shared actions, model switching in the UI and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
+[Delegate a walk or pickup](docs/DELEGATION.md) using F3 in a compatible Exultimate game.
+
+Model switching in the UI and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
 
 ## Explore the CLI
 
