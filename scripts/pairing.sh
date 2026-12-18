@@ -9,6 +9,7 @@ doors=${DOORGAMES_DIR:-$(dirname "$here")}
 board=$(CDPATH='' cd -- "$board" && pwd)
 export GOWORK=off CGO_ENABLED=0
 case "${1:-}" in
+    shift) tests='^TestAutonomousShift' ;;
     outbox) tests='^TestOutbox' ;;
     '')
         tests='^Test(PrivatePairing|Outbox)'
@@ -17,7 +18,7 @@ case "${1:-}" in
         EXULTIMATE_DATA=$(CDPATH='' cd -- "$data" && pwd)
         export EXULTIMATE_DATA
         ;;
-    *) echo 'usage: ./scripts/pairing.sh [outbox]' >&2; exit 1 ;;
+    *) echo 'usage: ./scripts/pairing.sh [outbox|shift]' >&2; exit 1 ;;
 esac
 unset COMPANION_CONFIG AFTERBAUD_MCP_TOKEN AFTERBAUD_MCP_URL COMPANION_MODEL COMPANION_MODEL_KEY COMPANION_MODEL_URL COMPANION_MODELS
 # Keep Unix worker socket paths short, including on macOS.
@@ -27,7 +28,7 @@ export FIXTURE_BIN="$root" TMPDIR="$root"
 (cd "$here" && go build -o "$root/companion" ./cmd/companion)
 pit=${THEPIT_DIR:-$doors/thepit}
 (cd "$pit" && go build -o "$root/thepit" ./cmd/thepit)
-if [ "${1:-}" != outbox ]; then
+if [ -z "${1:-}" ]; then
     exultimate=${EXULTIMATE_DIR:-$doors/exultimate}
     (cd "$exultimate" && go build -o "$root/exultimate" ./cmd/exultimate)
 fi
@@ -36,6 +37,7 @@ import json, pathlib, sys
 repo, board, root = map(pathlib.Path, sys.argv[1:])
 files = {str(board / "internal/transport" / ("ab_" + f.name)): str(f)
          for f in (repo / "testdata/board").glob("*_test.go")}
+files[str(board / "internal/bbs/ab_fixture_seat.go")] = str(repo / "testdata/bbs/seat.go")
 (root / "overlay.json").write_text(json.dumps({"Replace": files}))
 PY
 cd "$board"

@@ -43,6 +43,11 @@ type fixtureBoard struct {
 
 func newFixture(t *testing.T, game string, env ...string) *fixtureBoard {
 	t.Helper()
+	return newFixtureWithFilter(t, game, nil, env...)
+}
+
+func newFixtureWithFilter(t *testing.T, game string, filter func(http.Handler) http.Handler, env ...string) *fixtureBoard {
+	t.Helper()
 	ctx := t.Context()
 	db := memory.New()
 	u, err := db.CreateUser(ctx, "Traveller", "fixture")
@@ -125,6 +130,9 @@ func newFixture(t *testing.T, game string, env ...string) *fixtureBoard {
 		w.WriteHeader(rec.Code)
 		_, _ = w.Write(rec.Body.Bytes())
 	})
+	if filter != nil {
+		srv.Config.Handler = filter(srv.Config.Handler)
+	}
 	srv.Start()
 	t.Cleanup(srv.Close)
 	return f
