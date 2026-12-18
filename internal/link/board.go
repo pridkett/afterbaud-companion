@@ -246,7 +246,7 @@ func (b *Board) Catalog() []string {
 			features = append(features, "missing grant")
 		case !available:
 			features = append(features, "worker unavailable or no advertised tools")
-		case g.ID != "exultimate":
+		case !supportsTips(g.ID):
 			features = append(features, "unsupported game for tips")
 		case !slices.Contains(g.Rights, "write"):
 			features = append(features, "missing Player write grant")
@@ -266,11 +266,16 @@ func (b *Board) Catalog() []string {
 	return rows
 }
 
-func (b *Board) advisor() (string, error) {
+func supportsTips(id string) bool { return id == "exultimate" || id == "kitty-planets" }
+
+func (b *Board) advisor(game string) (string, error) {
+	if !supportsTips(game) {
+		return "", errors.New("choose exultimate or kitty-planets")
+	}
 	for _, g := range b.games {
-		if g.ID == "exultimate" && b.Enabled(g.ID) && slices.Contains(g.Rights, "write") && b.has(g, "look", "wait", "advise") {
+		if g.ID == game && b.Enabled(g.ID) && slices.Contains(g.Rights, "write") && b.has(g, "look", "wait", "advise") {
 			return g.Prefix, nil
 		}
 	}
-	return "", errors.New("need Exultimate Player access with the look, wait and advise tools on /mcp")
+	return "", fmt.Errorf("need %s enabled with Player access and the look, wait and advise tools on /mcp", game)
 }

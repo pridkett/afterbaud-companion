@@ -19,7 +19,7 @@ const (
 	leaveTool    = "afterbaud_companion_leave"
 )
 
-var errLegacy = errors.New("board lacks private companion tools. Use listen explicitly for legacy Exultimate tips")
+var errLegacy = errors.New("board lacks private companion tools. Use listen explicitly for Exultimate or Kitty Planets tips")
 
 type Helper struct {
 	Profile profile.Profile
@@ -258,7 +258,7 @@ func startHint(ctx context.Context, r *model.Router, q question) *job {
 		if scene.Panel == "" {
 			scene.Panel = q.Game
 		}
-		answer, err := r.Hint(ctx, scene)
+		answer, err := r.GameHint(ctx, q.Game, scene)
 		if err == nil {
 			j.answer = answer
 		}

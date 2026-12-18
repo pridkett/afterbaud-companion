@@ -15,7 +15,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion model show` or `companion model check` | Inspect a task route offline or send one synthetic request. |
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
 | `companion status`, `pause`, `resume`, `stop` | Inspect and control the service locally. |
-| `companion listen` | A foreground, tips-only listener for Exultimate. It waits for a submitted question, asks a configured model and delivers the answer privately. |
+| `companion listen` | A foreground, tips-only listener for Exultimate or Kitty Planets. It waits for a submitted question, asks a configured model and delivers the answer privately. |
 
 Night shift, shared actions, model switching in the UI, durable memory, report submission and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
 
@@ -32,7 +32,7 @@ Omit `-kitty` for ANSI. Press **1**, **2**, **3** or **Tab** to switch screens, 
 
 ## Try a board
 
-Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to Exultimate for tips. Keep board administration and inbox access off.
+Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to the selected game for tips. Keep board administration and inbox access off.
 
 ### Save your settings
 
@@ -168,7 +168,24 @@ In the game press **Enter**, type `/ask How do I pick up a key?` and press **Ent
 
 **Data boundary.** Connecting the model sends your question, the panel name and the first page's visible object names, verbs and relative coordinates to the URL you chose. Names may identify other players. Leave secrets out of questions. The program omits chat lines, screenshots, inventory IDs, raw responses and board credentials. It keeps no conversation history. The game and your provider may retain their own records. Only use endpoints you trust.
 
-The foreground loop waits up to eight seconds per board call. Idle waits make no model requests. The default cap is ten model calls per launch, including discarded answers. A lost grant, unavailable seat, failed request or uncertain receipt ends the run. Check the game before restarting. Restart after changing realms. A newer question replaces the old one. The existing game compares text and visible revisions, so identical questions are ambiguous. Version 1 companion tools use question IDs.
+The foreground loop waits up to eight seconds per board call. Idle waits make no model requests. The default cap is ten model calls per launch, including discarded answers. A lost grant, unavailable seat, failed request or uncertain receipt ends the run. Check the game before restarting. Restart after changing realms. A newer question replaces the old one. Exultimate compares text and visible revisions, so identical questions are ambiguous. Version 1 companion tools use question IDs.
+
+### Kitty Planets private questions
+
+Enable `kitty-planets` in your player profile. Use a worker with the
+[private question tools](https://github.com/pridkett/kitty-planets).
+Start the listener with your usual model configuration.
+
+```sh
+./bin/companion listen -game kitty-planets -limit 5
+```
+
+Join a seat under the same board account and type `/ask What can I build?`
+in the door. Press Enter to share that question and summaries of your
+selected owned colony and ship. Other Player keys for the same account
+can also see the open request. Use `/cancelask` to withdraw or `/tip` to
+review the last answer. Changing your draft invalidates pending advice.
+This listener never orders or submits. The default game remains Exultimate.
 
 ## Development
 

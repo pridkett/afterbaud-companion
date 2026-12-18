@@ -11,11 +11,12 @@ import (
 )
 
 func init() {
-	register("listen", "companion listen [-profile NAME] [-models FILE] [-limit 10]  Answer private Exultimate questions", listenCommand)
+	register("listen", "companion listen [-game exultimate|kitty-planets] [-profile NAME] [-models FILE] [-limit 10]  Answer private questions", listenCommand)
 }
 
 func listenCommand(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("listen", flag.ContinueOnError)
+	game := flags.String("game", "exultimate", "exultimate or kitty-planets")
 	name := flags.String("profile", "", "saved player profile")
 	path := flags.String("models", "", "model profiles JSON file (defaults to COMPANION_MODELS)")
 	limit := flags.Int("limit", 10, "maximum model calls in this run")
@@ -44,5 +45,5 @@ func listenCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	defer b.Close()
-	return b.Listen(ctx, r, *limit, func(m string) { fmt.Println(m) })
+	return b.Listen(ctx, *game, r, *limit, func(m string) { fmt.Println(m) })
 }
