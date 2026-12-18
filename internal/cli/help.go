@@ -142,6 +142,7 @@ func (d display) commandRows(names []string) {
 
 func (d display) overview() {
 	d.title("")
+	d.line("", "companion   Open the player dashboard", 2, false)
 	d.line("", "companion [--color=auto|always|never] COMMAND [options]", 2, false)
 	for _, group := range groups {
 		fmt.Fprintln(d, d.paint("1;35", strings.ToUpper(group.title)))
@@ -274,21 +275,16 @@ func (d display) environment() {
 
 func (d display) start() {
 	d.title("first connection")
-	d.line("", "Try companion demo offline, or follow these steps to connect a player account. Use the same player in the game and on the board.", 2, false)
-	d.heading("1   Connect your board")
-	d.line("", "companion init --profile home", 2, true)
-	d.line("", "Press Enter for localhost or type your board URL. In Afterbaud press P, then 5, then A to create a player key. Paste it at the hidden prompt and pick games by number.", 2, false)
-	d.line("", "companion scan --profile home", 2, true)
-	d.heading("2   Check your hints model")
-	d.line("", "At the LLM menu, choose a provider, enter a model ID and paste an API key if needed. Press Enter to skip. Run init again with the same profile to return to this menu.", 2, false)
-	d.line("", "companion model show", 2, true)
-	d.line("", "To test with one fictional question that may incur a charge, run", 2, false)
-	d.line("", "companion model check", 2, true)
-	d.heading("3   Invite your helper")
+	d.line("", "Run companion without arguments to open the dashboard. Press Enter to pair a board or start your helper. Press D for the offline demo.", 2, false)
+	d.heading("1   Set up your player")
+	d.line("", "Create a player key in Afterbaud with P, then 5, then A. Paste it at the hidden prompt and pick games by number. Choose a model for hints.", 2, false)
+	d.heading("2   Check the connection")
+	d.line("", "Use B to switch profiles. Press G to scan games or T to test the model with one potentially billable question. I changes model settings.", 2, false)
+	d.heading("3   Start and invite")
+	d.line("", "Press Enter to start Companion. Leave the dashboard open. Press J for your game's shortcut and invite Companion from inside the game.", 2, false)
+	d.line("", "S then Y stops the helper. Q quits and stops a helper started here. A separately started helper keeps running.", 2, false)
+	d.heading("Separate terminals")
+	d.line("", "To run the helper independently, use these in two terminals.", 2, false)
 	d.line("", "companion run -profile home -name Laptop", 2, true)
-	d.line("", "Leave the process running and invite Laptop in the game. Use companion help listen for older boards.", 2, false)
-	d.heading("4   Control from a second terminal")
 	d.line("", "companion dashboard -profile home", 2, true)
-	d.line("", "companion status -profile home", 2, true)
-	d.line("", "companion stop -profile home", 2, true)
 }

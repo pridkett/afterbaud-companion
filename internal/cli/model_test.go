@@ -129,3 +129,20 @@ func TestModelCheckDiagnostics(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckNextStep(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `{"choices":[{"message":{"content":"Two steps east."}}]}`)
+	}))
+	defer server.Close()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("COMPANION_CONFIG", "")
+	t.Setenv("COMPANION_MODELS", "")
+	t.Setenv("COMPANION_MODEL_API", "chat")
+	t.Setenv("COMPANION_MODEL_KEY", "")
+	t.Setenv("COMPANION_MODEL", "example")
+	t.Setenv("COMPANION_MODEL_URL", server.URL)
+	if got := render(t, []string{"model", "check"}, false, 80); !strings.Contains(got, "press Enter") || !strings.Contains(got, companionCommand()) {
+		t.Fatal("missing next step", got)
+	}
+}

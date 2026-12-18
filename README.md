@@ -4,10 +4,16 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 
 [Install or build locally](docs/RELEASE.md) · [Games and controls](docs/GAMES.md) · [Product design and rollout](docs/DESIGN.md) · [Board and game protocol](docs/PROTOCOL.md) · [Checks and limitations](docs/CHECKS.md)
 
-![Live link design in an 80 by 24 terminal](docs/live.png)
+Run `./afterbaud-companion` after `go build`, or `companion` if installed.
+Press **Enter** to set up your first profile or start the helper. Leave the
+dashboard open and invite **Companion** from inside your game. Press **J**
+to see the shortcut for each game in your profile.
+
+![Player dashboard with a saved profile ready to start](docs/home.png)
 
 | Command | What works here |
 | --- | --- |
+| `companion` | Open the [player dashboard](docs/DASHBOARD.md), set up a profile and start your helper in this terminal. |
 | `companion version` | Show the release label, commit, target and Go version offline. |
 | `companion dashboard` | [Attach to the player dashboard](docs/DASHBOARD.md) for helper controls, Night Shift and checkouts. |
 | `companion demo` | Offline, interactive 256-color ANSI preview with sample data. Add `-kitty` for the pixel-art banner. |
@@ -26,7 +32,7 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 
 [Delegate a walk or pickup](docs/DELEGATION.md) using F3 in a compatible Exultimate game.
 
-Use `companion dashboard -profile home` in a second terminal while `companion run -profile home` is running. The demo has no network access. It cannot disconnect a separately running listener.
+For an independently running helper, use `companion dashboard -profile home` in a second terminal while `companion run -profile home` is running. The demo has no network access. It cannot disconnect a separately running listener.
 
 ## Build and run
 
@@ -34,7 +40,7 @@ With Go 1.26.5 or later, run these commands from the repository root.
 
 ```sh
 go build
-./afterbaud-companion --help
+./afterbaud-companion
 ```
 
 To use the `./bin/companion` path shown in the examples, run
@@ -42,9 +48,8 @@ To use the `./bin/companion` path shown in the examples, run
 
 ## Explore the CLI
 
-Start with `companion --help` for a command index. Running `companion` with no
-arguments still opens the offline demo. Use `./afterbaud-companion`
-in place of `companion` after a plain `go build`.
+Use `companion --help` for a command index. After a plain `go build`,
+use `./afterbaud-companion` in place of `companion`.
 
 ```sh
 companion help start
@@ -204,8 +209,9 @@ in `[model]`.
 
 ### Keep a helper available
 
-On macOS or Linux, use a saved profile and a [hints model](docs/MODELS.md).
-Start this long-running process in its own terminal or under a supervisor.
+To keep your helper running after you close the dashboard, start the helper
+separately. This example uses a [named model profile](docs/MODELS.md).
+Omit `-models models.json` to use the model you set up in the dashboard.
 
 ```sh
 ./bin/companion run -profile home -name Laptop -models models.json

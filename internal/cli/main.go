@@ -112,7 +112,11 @@ func helpFlag(s string) bool { return s == "-h" || s == "--help" || s == "-help"
 
 func dispatch(ctx context.Context, args []string, out display) error {
 	if len(args) == 0 {
-		args = []string{"demo"}
+		if !out.interactive {
+			out.overview()
+			return nil
+		}
+		return home(context.WithValue(ctx, displayKey{}, out))
 	}
 	cmd, rest := args[0], args[1:]
 	if cmd == "--version" {

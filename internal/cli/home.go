@@ -1,0 +1,143 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+
+	"afterbaud-companion/internal/deck"
+	"afterbaud-companion/internal/link"
+	"afterbaud-companion/internal/model"
+	"afterbaud-companion/internal/profile"
+	"afterbaud-companion/internal/service"
+)
+
+// Return the terminal to normal line input while running the same commands
+// offered by the CLI. Reload profiles and settings when the user returns.
+func home(ctx context.Context) error {
+	out := output(ctx)
+	ui := setupUI{display: out, in: os.Stdin}
+	selected := "default"
+	for ctx.Err() == nil {
+		names, err := profile.Names()
+		if err != nil {
+			return err
+		}
+		index := slices.Index(names, selected)
+		if index < 0 && len(names) > 0 {
+			index, selected = 0, names[0]
+		}
+		var p profile.Profile
+		h := deck.Home{Multiple: len(names) > 1}
+		if len(names) > 0 {
+			h.Profile = selected
+			p, err = profile.Load(selected)
+			if err != nil {
+				h.Problem = err.Error()
+			} else {
+				h.Games = p.Games
+			}
+		}
+		router, modelErr := model.Load("")
+		if modelErr != nil {
+			h.ModelProblem = modelErr.Error()
+		} else {
+			for _, c := range router.Choices() {
+				if c.Active {
+					h.Model = c.Model
+				}
+			}
+		}
+		action, err := homeScreen(ctx, h, p)
+		if err != nil || action == "" {
+			return err
+		}
+		switch action {
+		case "next":
+			selected = names[(index+1)%len(names)]
+			continue
+		case "demo":
+			err = deck.Run(false)
+		case "new":
+			name, e := ui.ask("New profile name [default]:", false)
+			if e != nil {
+				continue
+			}
+			if name == "" {
+				name = "default"
+			}
+			if slices.Contains(names, name) {
+				selected = name
+				continue
+			}
+			err = setup(ctx, []string{"--profile", name}, os.Stdin, out.Writer)
+			if _, e := profile.Load(name); e == nil {
+				selected = name
+			}
+		case "setup":
+			err = setup(ctx, []string{"--profile", selected}, os.Stdin, out.Writer)
+		case "scan":
+			err = scan(ctx, []string{"--profile", selected})
+		case "test":
+			err = checkModel(ctx, router, model.Hints)
+		case "start":
+			var quit bool
+			quit, err = runHere(ctx, h, p, router)
+			if quit {
+				return err
+			}
+			if err == nil {
+				continue
+			}
+		}
+		if ctx.Err() != nil {
+			break
+		}
+		if err != nil {
+			fmt.Fprintln(out, out.paint("1;31", "Error"), err)
+		} else if action != "scan" && action != "test" {
+			continue
+		}
+		if _, err := ui.ask("Press Enter to return to the dashboard.", false); err != nil {
+			return nil
+		}
+	}
+	return ctx.Err()
+}
+
+func homeScreen(ctx context.Context, h deck.Home, p profile.Profile) (string, error) {
+	return deck.Dashboard(ctx, h.Profile, false, !output(ctx).color, func(ctx context.Context) deck.Player {
+		var view deck.Player
+		if h.Profile != "" && h.Problem == "" {
+			view = dashboardView(ctx, h.Profile, p, "")
+		}
+		view.Home = &h
+		return view
+	})
+}
+
+// The launcher owns only the helper it starts. A separately launched
+// controller is inspected and controlled over its usual session socket.
+func runHere(ctx context.Context, h deck.Home, p profile.Profile, router *model.Router) (bool, error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	h.Owned = true
+	helper := link.Helper{Profile: p, Name: "Companion", Model: router}
+	done := make(chan error, 1)
+	go func() {
+		done <- service.RunWithModels(ctx, h.Profile, helper.Serve, router)
+		stop()
+	}()
+	_, screenErr := homeScreen(ctx, h, p)
+	stop()
+	err := <-done
+	if err != nil && !errors.Is(err, context.Canceled) {
+		return false, err
+	}
+	if errors.Is(screenErr, context.Canceled) {
+		return false, nil
+	}
+	return true, screenErr
+}

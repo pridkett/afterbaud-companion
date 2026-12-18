@@ -25,19 +25,24 @@ func dashboardCommand(ctx context.Context, args []string) error {
 	if err != nil {
 		return errors.New("load a saved player profile or pair one with companion init")
 	}
-	return deck.Dashboard(ctx, flags.profile, flags.kitty, flags.contrast || !output(ctx).color, func(ctx context.Context) deck.Player {
-		read, cancel := context.WithTimeout(ctx, 600*time.Millisecond)
-		defer cancel()
-		helper, err := service.Inspect(read, flags.profile)
-		if err != nil {
-			helper = service.Snapshot{State: "unreachable"}
-		}
-		status, err := night.Snapshot(p)
-		view := project(p, status, flags.id)
-		view.Helper = helper
-		view.Unreadable = err != nil
-		return view
+	_, err = deck.Dashboard(ctx, flags.profile, flags.kitty, flags.contrast || !output(ctx).color, func(ctx context.Context) deck.Player {
+		return dashboardView(ctx, flags.profile, p, flags.id)
 	})
+	return err
+}
+
+func dashboardView(ctx context.Context, name string, p profile.Profile, pinned string) deck.Player {
+	read, cancel := context.WithTimeout(ctx, 600*time.Millisecond)
+	defer cancel()
+	helper, err := service.Inspect(read, name)
+	if err != nil {
+		helper = service.Snapshot{State: "unreachable"}
+	}
+	status, err := night.Snapshot(p)
+	view := project(p, status, pinned)
+	view.Helper = helper
+	view.Unreadable = err != nil
+	return view
 }
 
 func project(p profile.Profile, status night.Status, pinned string) deck.Player {

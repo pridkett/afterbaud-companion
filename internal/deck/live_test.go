@@ -64,3 +64,39 @@ func TestConfirmation(t *testing.T) {
 		t.Fatal("stale confirmation")
 	}
 }
+
+func TestHomeFrames(t *testing.T) {
+	sgr := regexp.MustCompile("\x1b\\[[0-9;]+m")
+	d := panel{Player: Player{Home: &Home{}}}
+	frameText := func() string {
+		t.Helper()
+		var screen strings.Builder
+		for i, line := range d.frame() {
+			plain := sgr.ReplaceAllString(line, "")
+			if utf8.RuneCountInString(plain) != 80 || strings.ContainsRune(plain, '\x1b') {
+				t.Fatalf("bad home row %d: %q", i+7, plain)
+			}
+			screen.WriteString(plain)
+		}
+		return screen.String()
+	}
+	if !strings.Contains(frameText(), "GET STARTED") {
+		t.Fatal("missing first run instructions")
+	}
+	d.Home.Profile = "home"
+	d.Home.Games = []string{"exultimate", "thepit"}
+	d.Helper.State = "stopped"
+	if action, leave := d.key('\r'); !leave || action != "setup" {
+		t.Fatal("Enter should set up a missing model")
+	}
+	d.Home.Model = "example"
+	d.key('j')
+	if text := frameText(); !strings.Contains(text, "The PIT!") || !strings.Contains(text, "Press ?") {
+		t.Fatal("next game shortcut missing")
+	}
+	d.Home.Owned = true
+	d.Helper.State = "available"
+	if !strings.Contains(frameText(), "Stop helper and quit") {
+		t.Fatal("unclear exit behavior")
+	}
+}

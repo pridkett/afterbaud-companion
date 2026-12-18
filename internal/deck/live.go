@@ -8,9 +8,18 @@ import (
 	"afterbaud-companion/internal/service"
 )
 
+// Home is present only in the interactive launcher. It contains public
+// labels for the selected profile, never its credentials or board URL.
+type Home struct {
+	Profile, Model, Problem, ModelProblem string
+	Games                                 []string
+	Owned, Multiple                       bool
+}
+
 // Player is the entire display projection. Never pass a question, receipt,
 // account identifier, endpoint, credential or operator record here.
 type Player struct {
+	Home               *Home
 	Helper             service.Snapshot
 	Day                string
 	Paused, Unreadable bool
@@ -65,6 +74,9 @@ func (d *panel) key(k byte) (command string, quit bool) {
 	d.notice = ""
 	if d.confirm != "" && !(k == 'm' && d.confirm == "model") {
 		if k == 'y' {
+			if d.confirm == "test" {
+				return "test", true
+			}
 			command = d.confirm + " " + d.Helper.Session
 			if d.confirm == "model" {
 				command += " " + d.Helper.Models[d.choice].Name
@@ -72,6 +84,50 @@ func (d *panel) key(k byte) (command string, quit bool) {
 		}
 		d.confirm = ""
 		return command, false
+	}
+	if h := d.Home; h != nil && !h.Owned {
+		switch k {
+		case 'b':
+			if h.Multiple {
+				return "next", true
+			}
+		case 'n':
+			return "new", true
+		case 'd':
+			return "demo", true
+		}
+		if h.Profile == "" || h.Problem != "" {
+			if (k == '\r' || k == '\n') && h.Profile == "" {
+				return "new", true
+			}
+			return "", false
+		}
+		if d.Helper.State == "stopped" {
+			switch k {
+			case '\r', '\n':
+				if d.tab != 0 {
+					d.tab, d.page = 0, 0
+					return "", false
+				}
+				if h.Model == "" {
+					return "setup", true
+				}
+				return "start", true
+			case 'i':
+				return "setup", true
+			case 'g':
+				return "scan", true
+			case 't':
+				if h.Model == "" {
+					return "setup", true
+				}
+				d.confirm, d.prompt = "test", "Send one test prompt? Charges may apply."
+				return "", false
+			case 'p', 'r', 's', 'x', 'm':
+				d.notice = "Press Enter to start your helper first."
+				return "", false
+			}
+		}
 	}
 	switch k {
 	case '1', '2', '3':
@@ -85,6 +141,9 @@ func (d *panel) key(k byte) (command string, quit bool) {
 	case 'p', 'r', 's', 'x', 'm':
 		if d.Helper.Session == "" {
 			d.notice = "Start companion run in another terminal."
+			if d.Home != nil {
+				d.notice = "Waiting for a connection to the helper."
+			}
 			break
 		}
 		switch k {
@@ -289,6 +348,9 @@ func (d panel) frame() frame {
 		if len(d.Reports) == 0 {
 			row(15, dim, "Use dashboard -id VISIT to include an individual checkout.")
 		}
+	}
+	if d.Home != nil {
+		d.homeFrame(&f, style, row)
 	}
 	if d.confirm != "" {
 		row(23, peach, d.prompt+"   [Y] Confirm   [N] Cancel")

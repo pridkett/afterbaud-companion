@@ -1,8 +1,30 @@
 # Player dashboard
 
-After [pairing a player](../README.md), leave the helper running in one
-terminal. Attach from another terminal under the same operating system
-account and configuration directory.
+Run `./afterbaud-companion` after `go build` or `companion` if installed.
+Opening the dashboard reads local settings. It makes no board or model
+requests until you choose an action.
+
+## Start in one terminal
+
+1. Press **Enter** to pair a board if you have no profile. Companion selects
+   `default` when present or the first saved profile alphabetically.
+   **B** cycles profiles and **N** adds one.
+2. With the helper stopped, use **I** to set up or change your hints model.
+   **G** scans game access. **T** then **Y** tests the model with one
+   fictional question that may incur charges.
+3. Press **Enter** to start the helper named **Companion**. Leave this
+   window open. When the helper is available, invite it from your game.
+   Press **J** on Live Link to see [each game's shortcut](GAMES.md).
+   Cycling instructions does not change the games selected for the helper.
+4. **S** then **Y** stops the helper and returns to the start screen.
+   **Q** quits and stops a helper started here. If you opened the
+   dashboard on an existing helper, **Q** leaves that helper running.
+
+## Attach to a separate process
+
+To keep the helper running after closing the dashboard, run these
+commands in separate terminals under the same operating system account
+and configuration directory.
 
 ```sh
 companion run -profile home -models models.json
@@ -13,7 +35,7 @@ companion dashboard -profile home -kitty
 ```
 
 Omit `-models` to use the usual hints settings. Omit `-profile home` in
-both commands for the default player. The dashboard loads the saved
+both commands for the default player. The separate dashboard loads the saved
 profile and polls the local service and records once per second.
 It does not connect to a board or resolve credentials. The helper
 verifies the board identity when connecting. A paired profile can exist
@@ -64,7 +86,7 @@ reconnects a running helper. A paused or disconnected helper stays offline.
 Switching back preserves spent calls. Changes last until the helper exits.
 These keys have no effect on a separate Night Shift or a player's console.
 
-`companion demo` and bare `companion` remain offline with fictional data.
+Press **D** on the start screen or run `companion demo` to explore fictional data offline.
 
 ## Local verification
 

@@ -29,6 +29,12 @@ executable in a private directory on PATH to use the commands below.
 
 ### Connect when ready
 
+Run `companion` and press **Enter** for guided setup. Press **Enter** again
+to start the helper and leave the dashboard open. Use **J** to find the
+shortcut for inviting Companion in each game.
+
+For a helper in a separate terminal, follow these steps.
+
 1. Run `companion init --profile home`. Enter your board address, paste a
    dedicated Player key and select games. For hints choose a provider or
    enter your proxy address, pick an API and enter a model ID and optional
