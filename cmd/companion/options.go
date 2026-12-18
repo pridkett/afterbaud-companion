@@ -1,0 +1,64 @@
+package main
+
+import (
+	"flag"
+	"strings"
+)
+
+// Each invocation and each help page gets a fresh set, so help always uses
+// the parser's own flag names, descriptions and defaults.
+type options struct {
+	*flag.FlagSet
+	profile, models, task, game, character, out, dial, reason string
+	url, keyRef, games, name                                  string
+	value, limit                                              int
+	kitty, headless, force                                    bool
+}
+
+func optionsFor(topic string) *options {
+	o := &options{FlagSet: flag.NewFlagSet(topic, flag.ContinueOnError)}
+	cmd, action, _ := strings.Cut(topic, " ")
+	switch cmd {
+	case "init":
+		o.StringVar(&o.profile, "profile", "default", "Choose a new profile `name`. Existing profiles are protected.")
+	case "scan", "listen":
+		o.StringVar(&o.profile, "profile", "", "Use profile `name`. Without it, try the default profile, then board settings.")
+	case "run", "status", "pause", "resume", "stop", "notebook":
+		o.StringVar(&o.profile, "profile", "default", "Saved player profile `name`.")
+	}
+	if cmd == "listen" || cmd == "run" || cmd == "model" {
+		o.StringVar(&o.models, "models", "", "Model profiles JSON `file`. Overrides COMPANION_MODELS and the single hints model.")
+	}
+	switch cmd {
+	case "demo":
+		o.BoolVar(&o.kitty, "kitty", false, "Use the pixel banner in a Kitty graphics terminal.")
+	case "config":
+		if action == "init" {
+			o.BoolVar(&o.force, "force", false, "Replace existing settings, including saved keys, with a blank template.")
+		}
+	case "init":
+		o.BoolVar(&o.headless, "headless", false, "Skip prompts. Supply -games and configure a board and key first.")
+		o.StringVar(&o.games, "games", "", "Installation `IDs` from scan, separated by commas.")
+		o.StringVar(&o.url, "url", "", "Board /mcp `URL`. Overrides AFTERBAUD_MCP_URL and board.url.")
+		o.StringVar(&o.keyRef, "key-ref", "", "Credential `reference` such as config:board, env:NAME or keychain:NAME. Never paste a token here.")
+	case "model":
+		o.StringVar(&o.task, "task", "hints", "Choose a `task` from hints, planning or summaries.")
+	case "listen":
+		o.StringVar(&o.game, "game", "exultimate", "Game `ID`, either exultimate or kitty-planets.")
+		o.IntVar(&o.limit, "limit", 10, "Cap model calls at `N` for this launch. A smaller profile budget still applies.")
+	case "run":
+		o.StringVar(&o.name, "name", "Companion", "Helper `name` shown in the game, 1 to 48 printable bytes.")
+	case "notebook":
+		o.StringVar(&o.game, "game", "", "Enabled installation `ID` from scan. Required.")
+		o.StringVar(&o.character, "character", "", "Exact in-game `name`. Required.")
+		switch action {
+		case "export":
+			o.StringVar(&o.out, "out", "", "New private Markdown `file`. Required.")
+		case "dial":
+			o.StringVar(&o.dial, "dial", "", "Choose a `dial` from aggression, risk, greed, loyalty or chattiness.")
+			o.IntVar(&o.value, "value", 0, "New score `N` from 1 to 10.")
+			o.StringVar(&o.reason, "reason", "", "Brief `text` explaining the change. Keep sensitive details out of shell history.")
+		}
+	}
+	return o
+}

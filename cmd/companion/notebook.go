@@ -3,49 +3,41 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
+	"fmt"
 	"io"
 	"os"
+	"slices"
 
 	"afterbaud-companion/internal/notebook"
 	"afterbaud-companion/internal/profile"
 )
 
 func init() {
-	register("notebook", "companion notebook prepare|import|export|dial -game ID -character NAME [-profile NAME]  Manage private notes", func(_ context.Context, args []string) error {
-		return manageNotebook(args, os.Stdin)
+	register("notebook", "Prepare, import, edit or export a character notebook", func(ctx context.Context, args []string) error {
+		err := manageNotebook(args, os.Stdin)
+		out := output(ctx)
+		if err == nil && out.interactive {
+			fmt.Fprintln(out, out.paint("1;32", map[string]string{
+				"prepare": "Notebook ready.", "import": "Notebook imported.", "dial": "Persona updated.", "export": "Private Markdown exported.",
+			}[args[0]]))
+		}
+		return err
 	})
 }
 
 func manageNotebook(args []string, in io.Reader) error {
-	if len(args) == 0 {
+	if len(args) == 0 || !slices.Contains(children["notebook"], args[0]) {
 		return errors.New("choose notebook prepare, import, export or dial")
 	}
-	flags := flag.NewFlagSet("notebook", flag.ContinueOnError)
-	name := flags.String("profile", "default", "saved player profile")
-	game := flags.String("game", "", "enabled installation ID")
-	character := flags.String("character", "", "exact in-game character name")
-	var path, dial, reason string
-	var value int
-	switch args[0] {
-	case "prepare", "import":
-	case "export":
-		flags.StringVar(&path, "out", "", "new private Markdown file")
-	case "dial":
-		flags.StringVar(&dial, "dial", "", "aggression, risk, greed, loyalty or chattiness")
-		flags.IntVar(&value, "value", 0, "new value from 1 to 10")
-		flags.StringVar(&reason, "reason", "", "reason for changing this dial")
-	default:
-		return errors.New("choose notebook prepare, import, export or dial")
-	}
-	if err := parseFlags(flags, args[1:]); err != nil {
+	flags := optionsFor("notebook " + args[0])
+	if err := parseFlags(flags.FlagSet, args[1:]); err != nil {
 		return err
 	}
-	p, err := profile.Load(*name)
+	p, err := profile.Load(flags.profile)
 	if err != nil {
 		return err
 	}
-	book, err := notebook.Open(p, *game, *character)
+	book, err := notebook.Open(p, flags.game, flags.character)
 	if err != nil {
 		return err
 	}
@@ -56,11 +48,11 @@ func manageNotebook(args []string, in io.Reader) error {
 	case "import":
 		return book.Import(in)
 	case "export":
-		if path == "" {
+		if flags.out == "" {
 			return errors.New("provide a new filename with -out")
 		}
-		return book.Export(path)
+		return book.Export(flags.out)
 	default:
-		return book.SetDial(dial, value, reason)
+		return book.SetDial(flags.dial, flags.value, flags.reason)
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -17,10 +16,10 @@ import (
 )
 
 func init() {
-	register("init", "companion init [-profile NAME] [-headless -games IDS]  Save a player profile", func(ctx context.Context, args []string) error {
-		return setup(ctx, args, os.Stdin, os.Stdout)
+	register("init", "Pair a board account and choose games for a profile", func(ctx context.Context, args []string) error {
+		return setup(ctx, args, os.Stdin, output(ctx).Writer)
 	})
-	register("scan", "companion scan [-profile NAME]  Check board grants and tools", scan)
+	register("scan", "List game IDs, permissions and available tools", scan)
 }
 
 func openBoard(ctx context.Context, name string) (*link.Board, *profile.Profile, error) {
@@ -57,61 +56,61 @@ func openBoard(ctx context.Context, name string) (*link.Board, *profile.Profile,
 }
 
 func scan(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("scan", flag.ContinueOnError)
-	name := flags.String("profile", "", "saved player profile")
-	if err := parseFlags(flags, args); err != nil {
+	flags := optionsFor("scan")
+	if err := parseFlags(flags.FlagSet, args); err != nil {
 		return err
 	}
-	b, _, err := openBoard(ctx, *name)
+	b, _, err := openBoard(ctx, flags.profile)
 	if err != nil {
 		return err
 	}
 	defer b.Close()
-	showCatalog(os.Stdout, b)
+	showCatalog(output(ctx), b)
 	return nil
 }
 
-func showCatalog(w io.Writer, b *link.Board) {
+func showCatalog(w display, b *link.Board) {
 	rows := b.Catalog()
 	if len(rows) == 0 {
-		fmt.Fprintln(w, "No game grants found. Check the player key.")
+		fmt.Fprintln(w, w.paint("33", "No game grants found. Check the player key."))
 	}
 	for _, row := range rows {
-		fmt.Fprintln(w, strings.Map(func(r rune) rune {
+		safe := strings.Map(func(r rune) rune {
 			if r < 32 || r > 126 {
 				return '?'
 			}
 			return r
-		}, row))
+		}, row)
+		id, rest, ok := strings.Cut(safe, "  ")
+		if ok {
+			safe = w.paint("1;36", id) + "  " + rest
+		}
+		fmt.Fprintln(w, safe)
 	}
 }
 
-func setup(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
-	flags := flag.NewFlagSet("init", flag.ContinueOnError)
-	name := flags.String("profile", "default", "new player profile")
-	headless := flags.Bool("headless", false, "disable prompts")
-	endpoint := flags.String("url", "", "board /mcp URL (defaults to AFTERBAUD_MCP_URL or board.url)")
-	ref := flags.String("key-ref", "", "config:board, env:NAME or keychain:NAME, never the key itself")
-	games := flags.String("games", "", "comma-separated installation IDs")
-	if err := parseFlags(flags, args); err != nil {
+func setup(ctx context.Context, args []string, in io.Reader, writer io.Writer) error {
+	out := output(ctx)
+	out.Writer = writer
+	flags := optionsFor("init")
+	if err := parseFlags(flags.FlagSet, args); err != nil {
 		return err
 	}
-
-	if *endpoint == "" || *ref == "" {
+	if flags.url == "" || flags.keyRef == "" {
 		cfg, err := config.Load()
 		if err != nil {
 			return err
 		}
-		if *endpoint == "" {
-			*endpoint = cfg.BoardURL
+		if flags.url == "" {
+			flags.url = cfg.BoardURL
 		}
-		if *ref == "" {
-			*ref = cfg.BoardKey.Ref()
+		if flags.keyRef == "" {
+			flags.keyRef = cfg.BoardKey.Ref()
 		}
 	}
 	scanner := bufio.NewScanner(in)
 	prompt := func(label string, value *string) error {
-		fmt.Fprint(out, label+" ")
+		fmt.Fprint(out, out.paint("36", label)+" ")
 		if !scanner.Scan() {
 			return errors.New("setup canceled")
 		}
@@ -120,27 +119,27 @@ func setup(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		}
 		return nil
 	}
-	if !*headless {
-		if err := prompt("Board /mcp URL (Enter uses configured URL)", endpoint); err != nil {
+	if !flags.headless {
+		if err := prompt("Board /mcp URL (Enter uses configured URL)", &flags.url); err != nil {
 			return err
 		}
-		if err := prompt("Key reference config:board, env:NAME or keychain:NAME (Enter uses configured reference, never paste a key)", ref); err != nil {
+		if err := prompt("Key reference config:board, env:NAME or keychain:NAME (Enter uses configured reference, never paste a key)", &flags.keyRef); err != nil {
 			return err
 		}
 	}
-	if err := profile.ValidateEndpoint(*endpoint); err != nil {
+	if err := profile.ValidateEndpoint(flags.url); err != nil {
 		return err
 	}
-	if err := profile.ValidateBoardRef(*ref); err != nil {
+	if err := profile.ValidateBoardRef(flags.keyRef); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	key, err := profile.EndpointSecret(ctx, *ref, *endpoint)
+	key, err := profile.EndpointSecret(ctx, flags.keyRef, flags.url)
 	if err != nil {
 		return err
 	}
-	b, err := link.Connect(ctx, *endpoint, key)
+	b, err := link.Connect(ctx, flags.url, key)
 	if err != nil {
 		return err
 	}
@@ -150,22 +149,22 @@ func setup(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		return errors.New("board lacks verified identities. Upgrade Afterbaud or use scan/listen without a profile")
 	}
 	showCatalog(out, b)
-	if !*headless && *games == "" {
-		if err := prompt("Installation IDs to enable (comma-separated)", games); err != nil {
+	if !flags.headless && flags.games == "" {
+		if err := prompt("Installation IDs to enable (comma-separated)", &flags.games); err != nil {
 			return err
 		}
 	}
-	p := profile.Profile{Endpoint: *endpoint, KeyRef: *ref, BoardID: board, AccountID: account}
-	for id := range strings.SplitSeq(*games, ",") {
+	p := profile.Profile{Endpoint: flags.url, KeyRef: flags.keyRef, BoardID: board, AccountID: account}
+	for id := range strings.SplitSeq(flags.games, ",") {
 		id = strings.TrimSpace(id)
 		if !b.Enabled(id) {
 			return errors.New("choose authorized installation IDs with -games or check the player grant")
 		}
 		p.Games = append(p.Games, id)
 	}
-	if err := profile.Create(*name, p); err != nil {
+	if err := profile.Create(flags.profile, p); err != nil {
 		return err
 	}
-	fmt.Fprintln(out, "Saved player profile", *name)
+	fmt.Fprintln(out, out.paint("1;32", "Saved player profile"), flags.profile)
 	return nil
 }
