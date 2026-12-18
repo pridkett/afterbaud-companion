@@ -76,8 +76,13 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 	notice("Listening for /ask. Press Ctrl+C to stop.")
 	for limit > 0 {
 		if p.eligible() {
-			limit--
-			tip, err := m.GameHint(ctx, family, p.Scene)
+			skill, err := b.Skill(ctx, game)
+			if err != nil {
+				return err
+			}
+			before := m.Remaining(model.Hints)
+			tip, err := m.GuidedHint(ctx, family, p.Scene, skill, limit)
+			limit -= before - m.Remaining(model.Hints)
 			if err != nil {
 				return err
 			}

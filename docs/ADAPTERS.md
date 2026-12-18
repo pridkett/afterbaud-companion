@@ -35,11 +35,52 @@ selects a job.
    game by naming it in your question.
 
 The board sends the question without launching the door or sending a
-screen, scene or controls. Companion identifies supported games by their
-public titles. Its model can request [approved player reads](MODELS.md)
+screen, scene or controls. The selected worker can publish its own game guide. Its model can request [approved player reads](MODELS.md)
 for the selected installation, including saved BRE balances. Older boards may offer only
 in-game invitations. `terminal_only` entries require board read access
 to discover and cannot be selected for a helper or job.
+
+## Publishing a game skill
+
+Register a read-only, zero-argument player MCP tool called
+`companion_skill` in the game's normal worker. Return structured JSON.
+Use the local tool names. Afterbaud adds the installation prefix.
+
+```json
+{
+  "version": 1,
+  "title": "Star Pilot",
+  "instructions": "Advise the pilot. Use get_fuel before planning a route. Allow enough fuel for the return trip. Each jump consumes two liters.",
+  "tools": ["get_fuel"]
+}
+```
+
+Register `get_fuel` in the same catalog with a useful description, an
+empty object input and `readOnlyHint: true`. For Go workers,
+`doormcp.AddTool` with `write=false` and `struct{}` input sets those
+properties. Resolve the player from the authenticated caller and return
+a small structured object such as `{"liters": 12}`. Test with a read-only
+grant, an occupied seat, a missing character and a second account.
+
+- The title (96 bytes) and instructions (4096 bytes) are static references
+  for the model. Include terminology, units, relevant rules and how to
+  choose a tool. Keep player data out of both fields and tool descriptions.
+- List up to 16 distinct player reads with lowercase snake_case names
+  (64 bytes) and descriptions (512 bytes). Unknown or incompatible entries
+  are skipped. A game can publish instructions alone.
+- Each listed tool explicitly permits sending its result to the player's
+  model. Return only the facts needed, within 16 KiB. Exclude account
+  keys, secrets, messages, admin state and hidden information. Label
+  saved values and partial results. Reads must work without acquiring a
+  play lease, entering menus, advancing time or spending resources.
+- Install the worker and grant player read access. Include the installation
+  in the player's profile, reconnect and run
+  `companion skill -profile home -game star-pilot`. This prints the guide
+  and eligible tools without reading the player's save or invoking a model.
+
+Companion discovers skills on demand through the board catalog. A new
+game can answer private board questions without a Companion release.
+In-game invitation UI and autonomous play are separate capabilities.
 
 ## Adding a console adapter
 

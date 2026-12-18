@@ -97,7 +97,7 @@ final printable answer reaches the player.
 
 ## Private questions and MCP tools
 
-For `companion run` and the dashboard helper, use a model that supports
+For `companion run`, `companion listen` and the dashboard helper, use a model that supports
 function calls. A question starts with the game instructions and available
 read-only tool definitions. The model can request one lookup at a time,
 inspect its result and ask for another before answering. Each lookup
@@ -105,10 +105,14 @@ requires the original player grant and a compatible read-only MCP tool.
 The helper binds the account and installation locally. No model-supplied
 arguments, console input, mail reads or game actions are accepted.
 
-BRE offers saved balances, a realm overview and the player guide. The
-helper also recognizes the same guide contract on other installations
-and the Kitty Planets rules overview. Games without compatible tools
-still receive scene-based advice. No game lookup runs while idle.
+The worker publishes its own [game skill](ADAPTERS.md#publishing-a-game-skill).
+The helper puts its reference in the system prompt and supplies the
+matching player tools using the provider's native function format.
+Only requested results go to the model. The game author controls which
+fields these reads return. Check the guide and eligible tools with
+`companion skill -profile home -game bre-native`. Workers without a skill
+still receive advice from the question and any available scene.
+No game lookup runs while idle.
 An unavailable result lets the model explain a missing fact or try another
 read. Losing the player grant stops the lookup.
 

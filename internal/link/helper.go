@@ -275,7 +275,11 @@ func (b *Board) startHint(ctx context.Context, r *model.Router, q question) *job
 			// Never assume a location or forward panel-less objects.
 			scene = model.Scene{Question: q.Text, Panel: "private question"}
 		}
-		answer, err := r.GuidedHint(ctx, q.Game, scene, b.hintTools(q.Game))
+		skill, err := b.Skill(ctx, q.Game)
+		if err != nil {
+			return
+		}
+		answer, err := r.GuidedHint(ctx, q.Game, scene, skill, r.Remaining(model.Hints))
 		if err == nil {
 			j.answer = answer
 		}

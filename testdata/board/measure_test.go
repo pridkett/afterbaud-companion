@@ -103,7 +103,7 @@ func measurePair(t *testing.T, f *fixtureBoard, profile string) {
 			fmt.Fprint(w, `{"choices":[{"message":{"content":"YES"}}]}`)
 			return
 		}
-		checkModelRequest(t, r, f.token)
+		checkModelRequest(t, r, f.token, f.game.ID)
 		time.Sleep(100 * time.Millisecond)
 		service <- time.Since(start)
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"Try the gate."}}]}`)

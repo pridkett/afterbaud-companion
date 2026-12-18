@@ -178,6 +178,10 @@ wait-exit
 		}
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"You have 100000 GM on hand and 0 GM in the bank."}}]}`)
 	}, "--dir", dir, "--ansi=yes")
+	printed, err := f.companion(t, "", "skill", "-profile", "default", "-game", f.game.ID).CombinedOutput()
+	if err != nil || !bytes.Contains(printed, []byte("Barren Realms Elite")) || !bytes.Contains(printed, []byte("get_realm_balances")) || bytes.Contains(printed, []byte("100000")) || bytes.Contains(printed, []byte(f.token)) {
+		t.Errorf("skill inspection failed or returned private state: %v", err)
+	}
 	mu.Lock()
 	if balances != 1 {
 		t.Errorf("got %d balance reads, want one", balances)

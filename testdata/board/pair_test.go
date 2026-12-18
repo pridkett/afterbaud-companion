@@ -76,7 +76,7 @@ func TestPrivatePairing(t *testing.T) {
 	first := make(chan struct{})
 	release := make(chan struct{})
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		checkModelRequest(t, r, f.token)
+		checkModelRequest(t, r, f.token, f.game.ID)
 		switch calls.Add(1) {
 		case 1:
 			close(first)
@@ -179,9 +179,9 @@ func TestPrivatePairing(t *testing.T) {
 	}
 }
 
-func checkModelRequest(t *testing.T, r *http.Request, token string) {
+func checkModelRequest(t *testing.T, r *http.Request, token, game string) {
 	t.Helper()
-	content := modelPayload(t, r, token)
+	content := modelPayload(t, r, token, game)
 	var scene struct {
 		Question, Panel string
 		Objects         []struct {
@@ -203,14 +203,14 @@ func checkTaskRequest(t *testing.T, r *http.Request, token string) {
 		Name, Action string
 		East, South  int
 	}
-	dec := json.NewDecoder(strings.NewReader(modelPayload(t, r, token)))
+	dec := json.NewDecoder(strings.NewReader(modelPayload(t, r, token, "")))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&obj) != nil || dec.Decode(new(any)) != io.EOF || obj.Name == "" {
 		t.Error("expected one visible object")
 	}
 }
 
-func modelPayload(t *testing.T, r *http.Request, token string) string {
+func modelPayload(t *testing.T, r *http.Request, token, game string) string {
 	t.Helper()
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 32769))
 	s := string(raw)
@@ -220,6 +220,14 @@ func modelPayload(t *testing.T, r *http.Request, token string) string {
 		Model     string
 		MaxTokens int `json:"max_tokens"`
 		Messages  []struct{ Role, Content string }
+		Parallel  *bool `json:"parallel_tool_calls"`
+		Tools     []struct {
+			Type     string
+			Function struct {
+				Name, Description string
+				Parameters        json.RawMessage
+			}
+		}
 	}
 	dec := json.NewDecoder(strings.NewReader(s))
 	dec.DisallowUnknownFields()
@@ -229,6 +237,21 @@ func modelPayload(t *testing.T, r *http.Request, token string) string {
 		strings.Contains(s, "data:image") || strings.Contains(s, "draft-secret") {
 		t.Error("model boundary violated")
 		return ""
+	}
+	expected := map[string][]string{
+		"thepit":     {"get_gladiator_status", "get_arena_loadout"},
+		"usurper-go": {"get_adventurer_status", "get_adventurer_inventory"},
+		"exultimate": {"get_avatar_status", "get_surroundings"},
+	}[game]
+	if len(chat.Tools) != len(expected) || (chat.Parallel != nil && *chat.Parallel) {
+		t.Errorf("unexpected tool catalog for %s", game)
+		return ""
+	}
+	for i, tool := range chat.Tools {
+		f := tool.Function
+		if tool.Type != "function" || f.Name != expected[i] || f.Description == "" || string(f.Parameters) != `{"type":"object","properties":{},"required":[],"additionalProperties":false}` {
+			t.Error("unexpected tool definition")
+		}
 	}
 	return chat.Messages[1].Content
 }

@@ -32,6 +32,25 @@ and name the game in your question. This sends your words alone.
 An unknown worker, an ambiguous contract or a terminal-only game
 cannot receive autonomous game input.
 
+## Game data for private questions
+
+Run `companion skill -profile home -game ID` for the installed worker's
+guide and available reads. These examples require updated workers.
+The model can ask for a report without opening a second console.
+Unsaved changes can differ from a saved report.
+
+| Game | Available reports |
+| --- | --- |
+| BRE | Gold on hand and in the bank, realm overview and manual |
+| SRE | Credits, loans, turns, production, planets and military |
+| LORD | Local warrior save, gold, health, fights, skills and gear |
+| The PIT! | Gladiator record, gold, conditions, loadout and battle status |
+| Usurper | Character, funds, fights, dungeon floor, equipment and pack |
+| Trade Wars | Ship, credits, holds, cargo, exits and local market where bridge access permits |
+| The Realms | Company purse, settlement stores, reserves, movement and heroes for up to eight rulers |
+| Kitty Planets | Rules, colony totals, fleet, draft count and submission status with details for up to 25 worlds and 25 ships |
+| Exultimate | During a pending F2 question, avatar stats, directly carried gear and visible surroundings from submission |
+
 ## Test coverage
 
 The [release checks](RELEASE.md) exercise the companion with deterministic

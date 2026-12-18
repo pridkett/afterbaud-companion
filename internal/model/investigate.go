@@ -43,9 +43,9 @@ func definitions(api string, tools []HintTool) []wire {
 	return defs
 }
 
-func (r *Router) investigate(ctx context.Context, instructions string, scene Scene, tools []HintTool) (string, error) {
+func (r *Router) investigate(ctx context.Context, instructions string, scene Scene, tools []HintTool, limit int) (string, error) {
 	p := r.routes[Hints]
-	instructions += " You can inspect this player's game through read-only Afterbaud MCP tools. For personal stats, check the relevant tool before answering. For rules, consult the guide. Use one tool at a time and follow up when needed. Prefer current screen readings over older saves. Report amounts with units and distinguish available funds from deposits."
+	instructions += " You can inspect this player's game through read-only Afterbaud MCP tools. For questions about the player's state, use the relevant tool before answering. Consult the game guide for rules. Use one tool at a time and follow up when needed. Prefer current observations over older saves. Report amounts with units and distinguish available funds from deposits."
 	data, _ := json.Marshal(scene)
 	history := []any{message{"user", string(data)}}
 	body := wire{"model": p.Model}
@@ -64,7 +64,7 @@ func (r *Router) investigate(ctx context.Context, instructions string, scene Sce
 	seen := map[string]bool{}
 	for round := 0; ; round++ {
 		var call *hintCall
-		if round < 3 && len(remaining) > 0 && r.Remaining(Hints) > 1 {
+		if round < min(3, limit-1) && len(remaining) > 0 && r.Remaining(Hints) > 1 {
 			call = &hintCall{}
 			body["tools"] = definitions(p.API, remaining)
 			if p.API == "messages" {

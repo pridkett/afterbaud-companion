@@ -65,7 +65,7 @@ func TestHintInvestigation(t *testing.T) {
 				{"balance", "Read money", func(context.Context) (any, error) { reads = append(reads, "balance"); return wire{"gold": 36841}, nil }},
 				{"rules", "Read guide", func(context.Context) (any, error) { reads = append(reads, "rules"); return nil, nil }},
 			}
-			got, err := r.GuidedHint(t.Context(), "bre-native", Scene{Question: "how much money do I have?", Panel: "private question"}, tools)
+			got, err := r.GuidedHint(t.Context(), "bre-native", Scene{Question: "how much money do I have?", Panel: "private question"}, Skill{Title: "Barren Realms Elite", Instructions: "Use balance for money.", Tools: tools}, 3)
 			if err != nil || got != "36841 GM on hand." || strings.Join(reads, ",") != "balance,rules" || rounds.Load() != 3 || r.Remaining(Hints) != 0 {
 				t.Fatal(got, err, reads, rounds.Load())
 			}
@@ -89,7 +89,7 @@ func TestHintToolBoundaries(t *testing.T) {
 		r := router(t, p)
 		r.transport = replay(fmt.Sprintf(`{"choices":[{"finish_reason":%q,"message":{"role":"assistant","tool_calls":[{"type":"function","id":"id","function":{"name":%q,"arguments":%q}}]}}]}`, tc.finish, tc.name, tc.args))
 		tools := []HintTool{{"balance", "Read money", func(context.Context) (any, error) { t.Fatal("unauthorized read"); return nil, nil }}}
-		_, err := r.GuidedHint(t.Context(), "bre-native", Scene{Question: "money?", Panel: "private question"}, tools)
+		_, err := r.GuidedHint(t.Context(), "bre-native", Scene{Question: "money?", Panel: "private question"}, Skill{Title: "Barren Realms Elite", Instructions: "Use balance for money.", Tools: tools}, 3)
 		if !errors.Is(err, ErrReply) || r.Remaining(Hints) != tc.budget-1 {
 			t.Fatal(tc, err)
 		}
