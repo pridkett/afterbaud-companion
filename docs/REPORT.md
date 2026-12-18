@@ -136,7 +136,7 @@ review. Oversized or invalid input is rejected. Retain your source until
 the preview succeeds.
 
 ```sh
-GOWORK=off go test -count=1 ./internal/report ./cmd/companion
+GOWORK=off go test -count=1 ./internal/report ./internal/cli
 GOWORK=off go test -race ./internal/report ./internal/outbox ./internal/journal
 AFTERBAUD_DIR=/path/to/afterbaud THEPIT_DIR=/path/to/thepit ./scripts/pairing.sh outbox
 ./scripts/check.sh

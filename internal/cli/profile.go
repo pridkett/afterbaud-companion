@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bufio"
@@ -199,7 +199,7 @@ func setup(ctx context.Context, args []string, in io.Reader, writer io.Writer) e
 	if !flags.headless {
 		out.line("", "Check your games with", 2, false)
 		cmd := "companion"
-		if os.Args[0] == "./bin/companion" {
+		if os.Args[0] == "./bin/companion" || os.Args[0] == "./afterbaud-companion" {
 			cmd = os.Args[0]
 		}
 		out.line("", cmd+" scan --profile "+flags.profile, 2, true)

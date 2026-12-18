@@ -28,11 +28,23 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 
 Use `companion dashboard -profile home` in a second terminal while `companion run -profile home` is running. The demo has no network access. It cannot disconnect a separately running listener.
 
+## Build and run
+
+With Go 1.26.5 or later, run these commands from the repository root.
+
+```sh
+go build
+./afterbaud-companion --help
+```
+
+To use the `./bin/companion` path shown in the examples, run
+`go build -o bin/companion` instead.
+
 ## Explore the CLI
 
 Start with `companion --help` for a command index. Running `companion` with no
-arguments still opens the offline demo. After building, use `./bin/companion`
-in place of `companion` if the executable is outside your PATH.
+arguments still opens the offline demo. Use `./afterbaud-companion`
+in place of `companion` after a plain `go build`.
 
 ```sh
 companion help start
@@ -56,11 +68,10 @@ always stays plain. The interactive demo uses its own terminal graphics.
 
 ## Try the interface
 
-Use an 80 × 24 or larger UTF-8 terminal and Go 1.26.5 or later. From the project root run
+Use an 80 × 24 or larger UTF-8 terminal.
 
 ```sh
-GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/companion ./cmd/companion
-./bin/companion demo -kitty
+./afterbaud-companion demo -kitty
 ```
 
 Omit `-kitty` for ANSI. Press **1**, **2**, **3** or **Tab** to switch screens, **Space** to advance a sample scenario, **M** to preview model labels, **X** to simulate disconnect and **Q** to quit.

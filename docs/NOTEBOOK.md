@@ -72,7 +72,7 @@ an arbitrary secret disguised as ordinary prose. Review legacy files before
 import and never pass raw board replies to the notebook.
 
 ```sh
-GOWORK=off go test -count=1 -v ./internal/notebook ./cmd/companion
+GOWORK=off go test -count=1 -v ./internal/notebook ./internal/cli
 GOWORK=off go test -race ./internal/notebook
 ./scripts/check.sh
 ```
