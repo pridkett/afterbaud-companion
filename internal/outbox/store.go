@@ -51,18 +51,18 @@ func open(p profile.Profile, id string, v report.Visit, plan report.Plan) (*mail
 		return nil, err
 	}
 	box := &mailbox{dir: dir, Binding: binding, Entries: map[string]*entry{}}
-	if err := box.load(binding, digest(id), v, plan); err != nil {
+	data, err := ledger.Read(dir, file)
+	if err == nil {
+		err = box.load(data, binding, digest(id), v, plan)
+	}
+	if err != nil {
 		dir.Close()
 		return nil, err
 	}
 	return box, nil
 }
 
-func (m *mailbox) load(binding, key string, v report.Visit, plan report.Plan) error {
-	data, err := ledger.Read(m.dir, file)
-	if err != nil {
-		return err
-	}
+func (m *mailbox) load(data []byte, binding, key string, v report.Visit, plan report.Plan) error {
 	invalid := errors.New("invalid or mismatched report outbox")
 	if data != nil && (json.Unmarshal(data, m) != nil || m.Binding != binding || m.Entries == nil) {
 		return invalid
@@ -94,4 +94,31 @@ func (m *mailbox) save() error {
 		return err
 	}
 	return ledger.Write(m.dir, file, data)
+}
+
+// Snapshot is a nonblocking display of one visit's last published receipt.
+// Unlike Review it must never compete with a checkout for the writer lock.
+func Snapshot(p profile.Profile, id string) (Status, error) {
+	v, policy, err := report.Load(p, id)
+	if err != nil {
+		return Status{}, err
+	}
+	plan, err := v.Build(report.DailyLimit)
+	if err != nil {
+		return Status{}, err
+	}
+	binding := digest([4]string{p.BoardID, p.AccountID, v.Game, v.Day})
+	data, err := ledger.Snapshot("outbox", binding, file)
+	if err != nil {
+		return Status{}, err
+	}
+	box := mailbox{Binding: binding, Entries: map[string]*entry{}}
+	if err := box.load(data, binding, digest(id), v, plan); err != nil {
+		return Status{}, err
+	}
+	status := box.current.Status
+	if policy != report.File {
+		status.Reason = "approval required"
+	}
+	return status, nil
 }

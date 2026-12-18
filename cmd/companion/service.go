@@ -68,5 +68,5 @@ func runCommand(ctx context.Context, args []string) error {
 	fmt.Fprintln(out, out.paint("36", description))
 	fmt.Fprintln(out, "Keep this process running. Use", out.paint("1", "companion stop"), "or Ctrl+C to end it.")
 	helper := link.Helper{Profile: p, Name: flags.name, Model: m}
-	return service.Run(ctx, flags.profile, helper.Serve)
+	return service.RunWithModels(ctx, flags.profile, helper.Serve, m)
 }

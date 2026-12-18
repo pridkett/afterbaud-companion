@@ -30,16 +30,46 @@ func Open(namespace, binding string) (*os.File, error) {
 		return nil, err
 	}
 	path := filepath.Join(base, namespace+"-"+binding)
-	if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+	return open(path, true)
+}
+
+// Snapshot reads only the last atomic publication. A monitoring client
+// must never acquire a writer lock or delete a writer's staged proposal.
+func Snapshot(namespace, binding, published string) ([]byte, error) {
+	base, err := profile.Dir()
+	if err != nil {
 		return nil, err
 	}
+	dir, err := open(filepath.Join(base, namespace+"-"+binding), false)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	return Read(dir, published)
+}
+
+func open(path string, writer bool) (*os.File, error) {
+	if writer {
+		if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+	}
 	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("need a private ledger directory (0700)")
 	}
 	dir, err := os.Open(path)
 	if err != nil {
 		return nil, err
+	}
+	if !writer {
+		return dir, nil
 	}
 	if err := lock(dir); err != nil {
 		dir.Close()

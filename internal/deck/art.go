@@ -1,4 +1,4 @@
-// Package deck renders a keyboard-driven, offline design study.
+// Package deck renders the player dashboard and offline demo.
 package deck
 
 import (

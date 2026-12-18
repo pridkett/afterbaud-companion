@@ -119,7 +119,7 @@ func (d display) line(label, body string, indent int, shell bool) {
 // Pair short entries on a standard BBS screen. Longer commands keep a
 // full row, and narrow terminals retain the original wrapping summaries.
 var indexLabels = map[string]string{
-	"demo": "Offline dashboard", "config": "Local settings", "scan": "Check game access",
+	"demo": "Offline dashboard", "dashboard": "Attach to player service", "config": "Local settings", "scan": "Check game access",
 	"init": "Save a player profile", "model": "Check a model route",
 	"feedback": "Build SysOp feedback", "night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
 	"status": "Check helper state", "pause": "Suspend the helper", "resume": "Reconnect the helper", "stop": "End the helper",
@@ -201,6 +201,12 @@ func (d display) help(topic string) error {
 		}
 	}
 	switch topic {
+	case "dashboard":
+		d.heading("Keys")
+		d.line("1  2  3  Tab", "Live Link, Night Shift and Reports.", 18, false)
+		d.line("P  R  S  X", "Pause, resume, stop or disconnect the helper.", 18, false)
+		d.line("M  Y  N", "Cycle hints models, confirm or cancel.", 18, false)
+		d.line("C  Q", "Toggle high contrast or detach. The service continues.", 18, false)
 	case "demo":
 		d.heading("Keys")
 		d.line("1  2  3  Tab", "Switch between Live link, Night shift and Reports.", 18, false)
@@ -281,6 +287,7 @@ func (d display) start() {
 	d.line("", "companion run -profile home -name Laptop", 2, true)
 	d.line("", "Choose enabled games during setup. Leave the process running and invite Laptop in the game. Use companion help listen for older boards.", 2, false)
 	d.heading("4   Control from a second terminal")
+	d.line("", "companion dashboard -profile home", 2, true)
 	d.line("", "companion status -profile home", 2, true)
 	d.line("", "companion stop -profile home", 2, true)
 }
