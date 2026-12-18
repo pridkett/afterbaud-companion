@@ -2,7 +2,7 @@
 
 A player-run Go program for getting help inside a door game, delegating a shift of play and sending useful feedback to the board. **Project sketch and first working integration.**
 
-[Product design and rollout](docs/DESIGN.md) · [Proposed board and game protocol](docs/PROTOCOL.md) · [Checks and limitations](docs/CHECKS.md)
+[Product design and rollout](docs/DESIGN.md) · [Board and game protocol](docs/PROTOCOL.md) · [Checks and limitations](docs/CHECKS.md)
 
 ![Live link design in an 80 by 24 terminal](docs/live.png)
 
@@ -13,9 +13,11 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 | `companion init` | Guided or headless setup for a named player profile. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
 | `companion model show` or `companion model check` | Inspect a task route offline or send one synthetic request. |
+| `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
+| `companion status`, `pause`, `resume`, `stop` | Inspect and control the service locally. |
 | `companion listen` | A foreground, tips-only listener for Exultimate. It waits for a submitted question, asks a configured model and delivers the answer privately. |
 
-Night shift, shared actions, model switching in the UI, presence leases, durable memory, report submission and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
+Night shift, shared actions, model switching in the UI, durable memory, report submission and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
 
 ## Try the interface
 
@@ -109,10 +111,48 @@ Use [named model profiles](docs/MODELS.md) to route hints, planning and
 summaries independently. Run `companion model show -models models.json` to
 inspect the hints route offline or `companion model check -models models.json`
 to test it with one fictional question. Use the same `-models` file with
-`listen` or set `COMPANION_MODELS`. With neither option, the listener uses the
-model settings above. The exports below are optional if you filled in `[model]`.
+`run` or `listen`, or set `COMPANION_MODELS`. With neither option, both commands
+use the model settings above. The exports below are optional if you filled
+in `[model]`.
 
-### Private questions
+### Keep a helper available
+
+On macOS or Linux, use a saved profile and a [hints model](docs/MODELS.md).
+Start this long-running process in its own terminal or under a supervisor.
+
+```sh
+./bin/companion run -profile home -name Laptop -models models.json
+```
+
+Select **Laptop** in a participating game and explicitly invite it for tips.
+Only submitted questions reach the configured model, along with the visible
+panel (or game ID when absent), object names, verbs and relative coordinates.
+The helper cannot move, open a console or close a player's seat. Waiting
+makes no model calls. The name is visible to your account on the board.
+
+Use another terminal under the same OS user to run these commands as needed.
+
+```sh
+./bin/companion status -profile home
+./bin/companion pause -profile home
+./bin/companion resume -profile home
+./bin/companion stop -profile home
+```
+
+- Closing a status client leaves the service running. A private Unix socket
+  and a lock keep one controller per profile, including foreground listeners.
+  Without `-profile`, the service requires a saved `default` profile.
+- Pause cancels work and leaves the lease. Resume reconnects with the
+  remaining model budget. The service retries lost connections with jittered
+  backoff up to 30 seconds and respects longer board Retry-After delays.
+  Invite the helper again after a resume, reconnect or restart.
+- Exhausting the hints budget sets the helper to **away**. It stays online
+  so the game can collect the last answer. Restart to begin a new budget.
+- Stop, Ctrl+C or SIGTERM ends the service and releases its lease. A lost
+  connection or rate limit may leave the old entry visible until it expires.
+  The service never replays a reply after losing its receipt.
+
+### Foreground questions on older boards
 
 Start Exultimate in the graphical game with the **same regular player account**. Press **F2** for tips. With the current board contract the first matching Player grant to observe the seat binds to it. Use one listening client. Start the listener in another terminal.
 
@@ -128,7 +168,7 @@ In the game press **Enter**, type `/ask How do I pick up a key?` and press **Ent
 
 **Data boundary.** Connecting the model sends your question, the panel name and the first page's visible object names, verbs and relative coordinates to the URL you chose. Names may identify other players. Leave secrets out of questions. The program omits chat lines, screenshots, inventory IDs, raw responses and board credentials. It keeps no conversation history. The game and your provider may retain their own records. Only use endpoints you trust.
 
-The foreground loop waits up to eight seconds per board call. Idle waits make no model requests. The default cap is ten model calls per launch, including discarded answers. A lost grant, unavailable seat, failed request or uncertain receipt ends the run. Check the game before restarting. Restart after changing realms. A newer question replaces the old one. The existing game compares text and visible revisions, so identical questions are ambiguous. The proposed protocol adds IDs.
+The foreground loop waits up to eight seconds per board call. Idle waits make no model requests. The default cap is ten model calls per launch, including discarded answers. A lost grant, unavailable seat, failed request or uncertain receipt ends the run. Check the game before restarting. Restart after changing realms. A newer question replaces the old one. The existing game compares text and visible revisions, so identical questions are ambiguous. Version 1 companion tools use question IDs.
 
 ## Development
 

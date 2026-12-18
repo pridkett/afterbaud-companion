@@ -1,6 +1,8 @@
 # Companion presence and private questions
 
-**Proposal for Afterbaud and doorgames-common.** The operations below are new API sketches. The current preview uses only the existing Exultimate tools.
+The `run` service uses version 1 of the four MCP companion tools below.
+The separate foreground `listen` command still uses Exultimate tools.
+The game bridge and rollout scenarios describe the board and game side.
 
 ## Three different signals
 
@@ -8,7 +10,7 @@
 | --- | --- | --- |
 | Recent MCP credential | A client called the board | Configurable, currently five minutes by default |
 | Game roster | A terminal, console or recent action participated in one installation | Terminal lifetime or a two-minute idle timer for MCP visits |
-| Proposed companion lease | A specific helper is listening and has capacity to answer | Renew every 15 seconds, expire after 45 seconds by default |
+| Companion lease | A specific helper is listening and has capacity to answer | Renew every 15 seconds, expire after 45 seconds by default |
 
 Only the last signal should light the game's **Ask companion** indicator. A generic client listing games, a stuck inference job and a dashboard reading statistics must never imply that help is available. A lease alone reveals no game content and consumes no character slot. **Available** means a client can take a question. **Thinking** means it has accepted one. **Away** means its budget, model or connection is unavailable.
 
@@ -16,7 +18,7 @@ Only the last signal should light the game's **Ask companion** indicator. A gene
 
 Keep the board's stateless Streamable HTTP MCP endpoint. Add a small in-memory registry keyed by authenticated board, account, credential and a server-issued instance ID. Bind each session invitation to the installation, character, terminal generation and selected instance. Keep opaque lease secrets out of logs and user interfaces. Let a player pick between multiple named helpers in their game. Never reveal other accounts' device names.
 
-| Proposed operation | Caller | Result |
+| Operation | Caller | Result |
 | --- | --- | --- |
 | `afterbaud_companion_register` | Companion | Negotiates protocol version and capabilities. Returns lease, expiry, event cursor and authorized installation IDs. |
 | `afterbaud_companion_sync` | Companion | Renews the lease, acknowledges events, updates availability and fetches only addressed events after a cursor. |
@@ -27,6 +29,23 @@ Keep the board's stateless Streamable HTTP MCP endpoint. Add a small in-memory r
 The bridge should use a board-owned local socket or existing protected worker channel with per-launch authentication. Do not put a player's MCP key in a game environment. The bridge derives identity from the trusted terminal launch, links it to the connected character and refuses arbitrary account lookup. Games that cannot run a live bridge can support a private board overlay with no gameplay state. Never inject a chat command into an unknown console prompt.
 
 **Capacity.** Start with short sync calls and an optional bounded wait. One long wait per idle client could exhaust the board's request slots. Put waiting subscribers under a separate bounded quota, or use jittered short polling until that exists. Return server-directed backoff. Multiplex all games for the profile through one cursor. Activity, billing and the player roster must ignore heartbeat traffic.
+
+## Service behavior
+
+The service registers the selected installation IDs with version 1 and a
+display name. It keeps the returned instance ID, lease and cursor in memory.
+A single sync handles every game, acknowledging the previous batch using
+the returned cursor. It polls every 1.5–2 seconds or sooner for a shorter
+renewal interval, new events, status changes or completed inference.
+While out of budget it renews as away at the board's heartbeat interval.
+
+Only submitted tips questions for authorized, selected games can invoke
+the model. One inference runs at a time. A newer question on the same
+invitation displaces an older one. The helper discards a rejected answer
+and keeps polling for replacements. If a model fails, the helper sends
+a fixed suggestion to ask again later. A lost board connection cancels
+inference and drops the queue and lease. Each reconnect rechecks identity
+and grants, then starts a new registration with no invitations.
 
 ## A round trip
 
