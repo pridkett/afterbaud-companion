@@ -82,7 +82,7 @@ type 1
 keys enter
 wait Provider:
 keys enter
-wait Start helper as Companion
+wait Listen for this game
 expect home
 expect local-hints
 expect Press F2 in graphics mode
@@ -96,16 +96,16 @@ keys y
 wait Press Enter to return
 expect Model check passed
 keys enter
-wait Start helper as Companion
+wait Listen for this game
 keys g
 wait GAME ACCESS
 wait [Enter] Back
 expect exultimate
 expect Board
 keys enter
-wait Start helper as Companion
+wait Listen for this game
 keys enter
-wait Invite Companion in the game
+wait Listening for Exultimate
 expect available
 keys p
 wait Confirm
@@ -114,13 +114,13 @@ wait HELPER  /  paused
 keys r
 wait Confirm
 keys y
-wait Invite Companion in the game
+wait Listening for Exultimate
 keys s
 wait Confirm
 keys y
-wait Start helper as Companion
+wait Listen for this game
 keys enter
-wait Invite Companion in the game
+wait Listening for Exultimate
 keys q
 wait-exit
 `)
@@ -149,7 +149,7 @@ wait-exit
 		})
 	}()
 	await(t, ready)
-	exercise(`wait Start helper as Companion
+	exercise(`wait Listen for this game
 expect default
 keys b
 wait Helper keeps running

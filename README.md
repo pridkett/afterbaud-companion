@@ -5,9 +5,8 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 [Install or build locally](docs/RELEASE.md) · [Games and controls](docs/GAMES.md) · [Product design and rollout](docs/DESIGN.md) · [Board and game protocol](docs/PROTOCOL.md) · [Checks and limitations](docs/CHECKS.md)
 
 Run `./afterbaud-companion` after `go build`, or `companion` if installed.
-Press **Enter** to set up your first profile or start the helper. Leave the
-dashboard open and invite **Companion** from inside your game. Press **J**
-to see the shortcut for each game in your profile.
+Set up your first profile, then use **Up/Down** to select a game. **Enter**
+starts listening for that game. Leave the dashboard open while playing.
 
 ![Player dashboard with a saved profile ready to start](docs/home.png)
 
@@ -173,8 +172,8 @@ HTTP is allowed only on loopback. Use HTTPS for a remote board. Keep credentials
 
 Read [Custom and legacy games](docs/ADAPTERS.md) for the advice, solo play,
 sharing and reporting indicators. Use the scanned installation ID even
-when the adapter name differs. With an available helper, choose **A** in
-the board's Door games menu where offered to ask a private question
+when the adapter name differs. With an available helper, choose **O → 1 → A** in
+the default graphical menu to ask a private question
 without launching a game. Terminal-only entries are for display.
 
 ### Player profiles
@@ -218,7 +217,8 @@ Omit `-models models.json` to use the model you set up in the dashboard.
 ```
 
 Select **Laptop** in a participating game and explicitly invite it for tips.
-A submitted question goes to the configured model with visible context
+Simple BRE and LORD stat lookups run locally. Strategy questions go to
+the configured model with available player stats and visible context
 such as the panel, object names, verbs and relative coordinates.
 Exultimate also supports a separately approved [F3 action](docs/DELEGATION.md).
 The helper cannot open a console or close a player's seat. Waiting makes no
@@ -263,7 +263,7 @@ In the game press **Enter**, type `/ask How do I pick up a key?` and press **Ent
 
 **Data boundary.** Connecting the model sends your question, the panel name and the first page's visible object names, verbs and relative coordinates to the URL you chose. Names may identify other players. Leave secrets out of questions. The program omits chat lines, screenshots, inventory IDs, raw responses and board credentials. It keeps no conversation history. The game and your provider may retain their own records. Only use endpoints you trust.
 
-The foreground loop waits up to eight seconds per board call. Idle waits make no model requests. The default cap is ten model calls per launch, including discarded answers. A lost grant, unavailable seat, failed request or uncertain receipt ends the run. Check the game before restarting. Restart after changing realms. A newer question replaces the old one. Exultimate compares text and visible revisions, so identical questions are ambiguous. Version 1 companion tools use question IDs.
+The foreground loop waits up to eight seconds per board call. Idle waits make no model requests. The default listener has no cap. Use `-limit N` to set one. A lost grant, unavailable seat, failed request or uncertain receipt ends the run. Check the game before restarting. Restart after changing realms. A newer question replaces the old one. Exultimate compares text and visible revisions, so identical questions are ambiguous. Version 1 companion tools use question IDs.
 
 ### Kitty Planets private questions
 

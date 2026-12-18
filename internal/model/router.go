@@ -143,7 +143,7 @@ func New(cfg Config) (*Router, error) {
 
 // Load never falls back to another provider on an invalid or incomplete file.
 func Load(path string) (*Router, error) {
-	return LoadForListen(path, 10)
+	return LoadForListen(path, 0)
 }
 
 // LoadForListen preserves the explicit -limit when using default settings.
@@ -162,9 +162,15 @@ func LoadForListen(path string, legacyLimit int) (*Router, error) {
 		}
 		p := Profile{
 			Endpoint: defaults.ModelURL, API: defaults.ModelAPI, Model: defaults.ModelName, KeyRef: defaults.ModelKey.Ref(),
-			Timeout: "30s", ContextBytes: 64 << 10, MaxTokens: 100, CallBudget: legacyLimit,
+			Timeout: "30s", ContextBytes: 64 << 10, MaxTokens: 100, CallBudget: max(1, legacyLimit),
 		}
-		return New(Config{Profiles: map[string]Profile{"default": p}, Tasks: map[Task]string{Hints: "default"}})
+		// The default interactive route has no cap. Keep explicit file budgets positive.
+
+		r, err := New(Config{Profiles: map[string]Profile{"default": p}, Tasks: map[Task]string{Hints: "default"}})
+		if err == nil && legacyLimit == 0 {
+			r.routes[Hints].left = -1
+		}
+		return r, err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -199,7 +205,9 @@ func (p *route) reserve() error {
 	if p.left == 0 {
 		return ErrBudget
 	}
-	p.left--
+	if p.left > 0 {
+		p.left--
+	}
 	return nil
 }
 
@@ -220,7 +228,7 @@ func (r *Router) Describe(task Task) (string, error) {
 	var fields string
 	switch task {
 	case Hints:
-		fields = "submitted question, panel, visible object names, verbs and relative coordinates"
+		fields = "submitted question, panel, player stats, visible object names, verbs and relative coordinates"
 	case Planning:
 		fields = "game, goal, numeric stats and available options"
 	case Summaries:
@@ -233,7 +241,11 @@ func (r *Router) Describe(task Task) (string, error) {
 			auth = "model x-api-key"
 		}
 	}
-	return fmt.Sprintf("%s via %s (%s, %s) at %s, %s. %d calls left. Live input includes %s.", task, p.name, p.Model, p.API, p.Endpoint, auth, r.Remaining(task), fields), nil
+	budget := fmt.Sprintf("%d calls left", r.Remaining(task))
+	if r.Remaining(task) < 0 {
+		budget = "No call limit"
+	}
+	return fmt.Sprintf("%s via %s (%s, %s) at %s, %s. %s. Live input includes %s.", task, p.name, p.Model, p.API, p.Endpoint, auth, budget, fields), nil
 }
 
 // Choice contains public model labels only. Never put a URL, key reference
@@ -257,7 +269,7 @@ func (r *Router) Choices() []Choice {
 
 func (r *Router) CanSelectHints(name string) bool {
 	p := r.profiles[name]
-	return p != nil && p != r.routes[Hints] && p.remaining() > 0
+	return p != nil && p != r.routes[Hints] && p.remaining() != 0
 }
 
 // SelectHints is called by the controller only after joining the worker.

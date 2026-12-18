@@ -52,8 +52,11 @@ func (b *Board) advisor(game string) (string, error) {
 // Fetch the full visible page before inference and recheck before posting.
 // A missing seat or ambiguous receipt stops the run, with no automatic replay.
 func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit int, notice func(string)) error {
-	limit = min(limit, m.Remaining(model.Hints))
-	if limit < 1 {
+	remaining := m.Remaining(model.Hints)
+	if remaining > 0 && (limit == 0 || remaining < limit) {
+		limit = remaining
+	}
+	if remaining == 0 {
 		return model.ErrBudget
 	}
 	m = m.WithBoardKey(b.UsesKey)
@@ -74,9 +77,12 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 		return err
 	}
 	notice("Listening for /ask. Press Ctrl+C to stop.")
-	for limit > 0 {
+	for unlimited := limit == 0; unlimited || limit > 0; {
 		if p.eligible() {
-			limit--
+			if !unlimited {
+				limit--
+			}
+			p.Stats = nil
 			tip, err := m.GameHint(ctx, family, p.Scene)
 			if err != nil {
 				return err

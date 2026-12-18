@@ -65,7 +65,7 @@ func (d panel) catalogFrame(width, rows int, put func(int, int, string)) {
 		put(5, peach, "No games found. Check your player key and grants.")
 	}
 	put(rows-5, dim, strings.Repeat("-", width-4))
-	put(rows-4, white, "Board = ask via A on the Door games menu where offered.")
+	put(rows-4, white, "Board = private questions via Afterbaud.")
 	put(rows-3, white, "In-game shortcuts depend on the game and display mode.")
 	put(rows-2, dim, "Solo = automated play. Both = board and listener.")
 	footer := "[Enter] Back to dashboard"
