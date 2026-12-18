@@ -27,8 +27,8 @@ var children = map[string][]string{
 var pages = map[string]page{
 	"play": {
 		"-game ID -character NAME [options]",
-		"Play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags.",
-		[]string{"play -profile home -game thepit -character Traveller -deterministic"},
+		"Play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags. For sre, specify -galaxy and the exact empire name. A positive -food-planet-credits cap allows one food planet during saved phase 11.",
+		[]string{"play -profile home -game thepit -character Traveller -deterministic", "play -game sre -galaxy Renegade -character Testonia -deterministic"},
 	},
 	"demo": {
 		"[-kitty]",

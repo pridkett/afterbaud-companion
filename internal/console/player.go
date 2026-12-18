@@ -95,7 +95,15 @@ func Play(ctx context.Context, board Board, run *policy.Run, log *journal.Journa
 		// hangup of our own seat may outlive the calling context.
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		_, problem := p.call(cleanup, closeTool, policy.Operation{Cost: policy.Cost{Known: true}}, map[string]any{"session": p.session})
+		closed, problem := p.call(cleanup, closeTool, policy.Operation{Cost: policy.Cost{Known: true}}, map[string]any{"session": p.session})
+		// A closed seat can still mean the worker discarded a private
+		// snapshot. Never report a successful visit for a failed save.
+		if problem == "" {
+			switch closed.Reason {
+			case "world_changed", "world_busy", "save_error", "error":
+				problem = closed.Reason
+			}
+		}
 		if problem != "" {
 			p.result.Problems = append(p.result.Problems, "close: "+problem)
 			if p.result.Reason == Completed {
@@ -142,6 +150,9 @@ func (p *player) play(ctx context.Context, opts Options) string {
 			return Unexpected
 		}
 		if f.Done {
+			if f.Reason == "world_busy" {
+				return Busy
+			}
 			if f.Reason == "quit" && p.result.Steps > 0 {
 				return Completed
 			}

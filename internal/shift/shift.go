@@ -27,7 +27,8 @@ type Board interface {
 }
 
 type Options struct {
-	Game, Character                           string
+	Game, Character, Galaxy                   string
+	FoodPlanetCredits                         int
 	Create, Resume, Heal, File, Deterministic bool
 	Started                                   func(id string)
 	CallMicros, SpendMicros                   int64
@@ -49,6 +50,13 @@ func register(id string, a adapter) {
 func (o Options) Validate() error {
 	if games[o.Game] == nil || strings.TrimSpace(o.Character) == "" {
 		return errors.New("choose a supported -game and exact -character")
+	}
+	if o.Game == "sre" {
+		if strings.TrimSpace(o.Galaxy) == "" || strings.TrimSpace(o.Galaxy) != o.Galaxy || o.Create || o.Heal || o.FoodPlanetCredits < 0 {
+			return errors.New("SRE requires an exact -galaxy and an existing empire, without -create or -heal, and a nonnegative credit cap")
+		}
+	} else if o.Galaxy != "" || o.FoodPlanetCredits != 0 {
+		return errors.New("use -galaxy and -food-planet-credits only with sre")
 	}
 	if o.Create && o.Resume {
 		return errors.New("use -resume only for an existing fighter, without -create")
@@ -128,7 +136,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	}
 	ctx, cancel := context.WithTimeout(ctx, o.Duration)
 	defer cancel()
-	t := policy.Target{Board: board, Account: account, Game: o.Game, Character: o.Character}
+	t := policy.Target{Board: board, Account: account, Game: o.Game, Character: CharacterKey(o.Galaxy, o.Character)}
 	log, err := journal.Open(t)
 	if err != nil {
 		return empty, err
@@ -142,7 +150,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if o.Create {
 		allowed |= policy.Register
 	}
-	if o.Heal {
+	if o.Heal || o.FoodPlanetCredits > 0 {
 		allowed |= policy.Purchase
 	}
 	if !o.Deterministic {
@@ -167,7 +175,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if err != nil {
 		return empty, err
 	}
-	s.book, err = notebook.Open(p, o.Game, o.Character)
+	s.book, err = notebook.Open(p, o.Game, t.Character)
 	if err != nil {
 		return empty, err
 	}
@@ -186,6 +194,9 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	c := console.Play(ctx, b, s.run, log, options)
 	s.result.Console = c
 	if c.Reason != console.Completed || c.Pending || !c.Closed {
+		if o.Game == "sre" && s.result.Status == "finished" {
+			s.result.Recap = "Visit unconfirmed. Check saved spending before retrying."
+		}
 		if c.Steps > 0 {
 			s.result.Status = "paused"
 		}
