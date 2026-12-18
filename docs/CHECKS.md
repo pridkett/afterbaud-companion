@@ -9,7 +9,8 @@ The preview was exercised on macOS arm64 with Go 1.27.4 and AgentTerm. The stand
 - `go test -race -count=1 -run 'TestService|TestPrivateControl' ./cmd/companion ./internal/service` drives the service with a loopback MCP board and blocking chat endpoint. It drops a connection, refuses a duplicate owner, verifies heartbeats while thinking, pauses inference, resumes, observes HTTP 529 Retry-After, rejects a stale reply, accepts its replacement, exhausts the budget and stops and restarts the service. It also checks private socket permissions and recovery after an unclean exit.
 - `go vet ./...` checks the Go packages.
 - The stripped, cgo-disabled binary measured about 8.3 MiB on macOS arm64. The Linux amd64 cross-build measured about 8.7 MiB. The ELF file was verified as statically linked. Linux execution has not been tested.
-- `./scripts/check.sh` runs all local checks with `GOWORK=off` and `CGO_ENABLED=0`. AgentTerm verifies the ANSI title or Kitty image at 80 × 24, then checks scenario changes, queue and report tabs, disconnect and quit.
+- `./scripts/check.sh` runs the standalone checks with `GOWORK=off` and `CGO_ENABLED=0`. AgentTerm verifies the ANSI title or Kitty image at 80 × 24, then checks scenario changes, queue and report tabs, disconnect and quit.
+- [The local pairing gate](PAIRING.md) runs real game sessions and privacy checks against a disposable Afterbaud board. Run it twice for release verification.
 
 ## Optional terminal screenshots
 
