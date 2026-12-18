@@ -16,7 +16,7 @@ type options struct {
 	plan, at, zone                                                    string
 	url, keyRef, games, name, id, root, day                           string
 	value, limit, remaining                                           int
-	kitty, contrast, headless, force                                  bool
+	kitty, contrast, headless, force, live                            bool
 }
 
 func optionsFor(topic string) *options {
@@ -72,6 +72,10 @@ func optionsFor(topic string) *options {
 		o.StringVar(&o.url, "url", "", "Board /mcp `URL`. Overrides AFTERBAUD_MCP_URL and board.url.")
 		o.StringVar(&o.keyRef, "key-ref", "", "Credential `reference` such as config:board, env:NAME or keychain:NAME. Never paste a token here.")
 	case "model":
+		if action == "compare" {
+			o.BoolVar(&o.live, "live", false, "Send one potentially billable fictional request for each task. Requires -models.")
+			break
+		}
 		o.StringVar(&o.task, "task", "hints", "Choose a `task` from hints, planning or summaries.")
 	case "listen":
 		o.StringVar(&o.game, "game", "exultimate", "Installation `ID` with listen support from scan.")

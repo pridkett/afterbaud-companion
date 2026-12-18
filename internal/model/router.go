@@ -1,4 +1,4 @@
-// Package model sends task-specific projections to explicitly selected chat
+// Package model sends task-specific projections to explicitly selected model
 // endpoints. It has no board client, transcript, history or tool dispatcher.
 package model
 
@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"regexp"
@@ -30,7 +31,14 @@ const (
 	Summaries Task = "summaries"
 )
 
+type Price struct {
+	Input  *float64 `json:"input"`
+	Output *float64 `json:"output"`
+}
+
 type Profile struct {
+	API          string `json:"api,omitempty"`
+	Price        *Price `json:"usd_per_million,omitempty"`
 	Endpoint     string `json:"endpoint"`
 	Model        string `json:"model"`
 	KeyRef       string `json:"key_ref,omitempty"`
@@ -49,6 +57,8 @@ type Config struct {
 type Router struct {
 	profiles     map[string]*route
 	routes       map[Task]*route
+	transport    http.RoundTripper
+	observe      func(Usage)
 	usesBoardKey func(string) bool
 }
 
@@ -77,6 +87,26 @@ func New(cfg Config) (*Router, error) {
 		}
 		if p.KeyRef != "" && p.KeyRef != config.ModelRef && !keyPattern.MatchString(p.KeyRef) {
 			return nil, errors.New("use config:model, env:COMPANION_MODEL_KEY or a named COMPANION_MODEL_KEY_* credential")
+		}
+		if p.API == "" {
+			p.API = "chat"
+		}
+		if p.API != "chat" && p.API != "messages" && p.API != "responses" {
+			return nil, errors.New("use model api chat, messages or responses")
+		}
+		u, _ := url.Parse(p.Endpoint)
+		switch strings.ToLower(u.Hostname()) {
+		case "api.anthropic.com":
+			if p.API == "responses" || p.KeyRef == "" {
+				return nil, errors.New("Anthropic requires chat or messages and a dedicated model credential")
+			}
+		case "api.openai.com":
+			if p.API == "messages" || p.KeyRef == "" {
+				return nil, errors.New("OpenAI requires chat or responses and a dedicated model credential")
+			}
+		}
+		if price := p.Price; price != nil && (price.Input == nil || price.Output == nil || *price.Input < 0 || *price.Output < 0) {
+			return nil, errors.New("usd_per_million requires nonnegative input and output rates")
 		}
 		timeout, err := time.ParseDuration(p.Timeout)
 		if err != nil || timeout <= 0 || p.ContextBytes < 1 || p.MaxTokens < 1 || p.CallBudget < 1 {
@@ -173,8 +203,11 @@ func (r *Router) Describe(task Task) (string, error) {
 	auth := "no credential"
 	if p.KeyRef != "" {
 		auth = "model bearer credential"
+		if p.API == "messages" {
+			auth = "model x-api-key"
+		}
 	}
-	return fmt.Sprintf("%s via %s (%s) at %s, %s. %d calls left. Live input includes %s.", task, p.name, p.Model, p.Endpoint, auth, r.Remaining(task), fields), nil
+	return fmt.Sprintf("%s via %s (%s, %s) at %s, %s. %d calls left. Live input includes %s.", task, p.name, p.Model, p.API, p.Endpoint, auth, r.Remaining(task), fields), nil
 }
 
 // Choice contains public model labels only. Never put a URL, key reference

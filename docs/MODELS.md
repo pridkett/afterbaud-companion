@@ -1,6 +1,6 @@
 # Choose a model per task
 
-Save a JSON file such as `models.json` with your own full chat completions URLs
+Save a JSON file such as `models.json` with your own full endpoint URLs
 and model IDs. The listener uses `hints`. The planning and summary adapters
 are available for checks and runtime callers. A check never acts on the board.
 
@@ -46,6 +46,79 @@ hints alone. `COMPANION_MODEL_URL`, `COMPANION_MODEL` and `COMPANION_MODEL_KEY`
 override `model.url`, `model.name` and `model.key` or `model.key_file`. The legacy timeout is 30 seconds,
 the context allowance is 65536 bytes and the output cap is 100 tokens.
 
+## Choose a wire format
+
+Set `api` in a named profile. Use an API model ID that your endpoint
+supports, with forced tool selection for native planning. Each request
+is independent and non-streaming. The client never guesses an API by URL.
+
+| `api` | Example full URL | Credential header |
+| --- | --- | --- |
+| `chat` (default) | `http://127.0.0.1:8081/v1/chat/completions` | Bearer when configured |
+| [`messages`](https://platform.claude.com/docs/en/api/messages/create) | `https://api.anthropic.com/v1/messages` | `x-api-key` |
+| [`responses`](https://developers.openai.com/api/docs/guides/migrate-to-responses) | `https://api.openai.com/v1/responses` | Bearer |
+
+For example, replace the entire `hosted` profile value above with the
+following object. Replace the model ID and supply your OpenAI API key
+privately via the named environment variable. For Anthropic, change
+`api`, endpoint and model together and use a separate reference such as
+`env:COMPANION_MODEL_KEY_ANTHROPIC` with your Anthropic API key. Direct
+provider access requires API credentials and may incur charges. A chat
+subscription alone does not supply those keys. Local servers that speak
+these formats can also run without a key. Keep all routes on loopback for
+local-only inference and check that the server itself runs locally.
+
+```json
+{
+  "api": "responses",
+  "endpoint": "https://api.openai.com/v1/responses",
+  "model": "replace-with-your-model-id",
+  "key_ref": "env:COMPANION_MODEL_KEY_OPENAI",
+  "timeout": "45s",
+  "context_bytes": 16384,
+  "max_tokens": 256,
+  "call_budget": 3
+}
+```
+
+Messages sends the system instructions separately and uses
+`anthropic-version: 2023-06-01`. Responses sets `store` to false and
+sends only the instructions and current input, without a conversation
+or previous response ID. The client discards leading reasoning or thinking
+blocks and requires a single answer. Extra answers, mixed text and tools,
+unknown tools, partial completion states and malformed proposals all fail
+the request.
+
+## Compare routes
+
+```sh
+./bin/companion model compare
+./bin/companion model compare -live -models models.json
+```
+
+The first command runs nine synthetic cases in memory with no board,
+network, credentials or settings. Counts and prices are fictional.
+Elapsed time measures local processing only. The second command requires
+both flags and sends up to three potentially billable requests. Configure
+all three tasks and allow enough calls for each shared budget. The
+command lists all routes first and stops on the first request error.
+To compare models on identical inputs, assign all three tasks to one
+profile, then repeat with another file selecting a different profile.
+
+The expected-answer check looks for “east” and two in the lantern hint,
+a choice of wait over sprint for a rest goal, and “finished” plus two
+and one in the recap. Numbers may be words or digits. A miss can be a
+valid response. These checks catch simple regressions and cannot judge
+overall quality. Results omit the raw answer.
+
+Live comparisons and `model check` display elapsed wall time and reported
+input and output tokens. A question mark means the provider omitted that
+count. Optionally add `"usd_per_million": {"input": 1, "output": 3}` to
+a profile, substituting your own rates. Estimated USD uses each reported
+count times its rate divided by one million. Cost stays unknown if either
+rate or count is unavailable. Estimates exclude special pricing, cache
+adjustments and other fees. Check the provider for actual charges.
+
 ## What leaves this machine
 
 `model show` works offline. `model check` makes one potentially billable
@@ -62,7 +135,7 @@ Each request includes task instructions, model ID and token cap.
 Names may identify players. Leave secrets out of questions, model IDs and
 URLs. The adapters omit raw transcripts, unsent drafts, chat logs, board
 credentials and screenshots. They keep no history. The provider may retain
-requests. Use HTTPS outside loopback. Supply bearer credentials privately
+requests. Use HTTPS outside loopback. Supply API credentials privately
 via `env:COMPANION_MODEL_KEY` or a named `env:COMPANION_MODEL_KEY_*` or
 `keychain:COMPANION_MODEL_KEY_*` entry in the companion credential store.
 To use the TOML credential at the same endpoint, set `key_ref` to
@@ -72,8 +145,10 @@ To use the TOML credential at the same endpoint, set `key_ref` to
 
 - All limits must be positive. The timeout covers credential lookup and
   the HTTP exchange. Input size counts UTF-8 bytes of the system instructions
-  and serialized game data. Oversized inputs fail before sending.
-- The chat endpoint receives `max_tokens`. The client rejects reported
+  and serialized game data, plus any planning tool definition. Oversized
+  inputs fail before sending.
+- Chat and Messages receive `max_tokens`. Responses receives
+  `max_output_tokens`. The client rejects reported
   completion usage over that cap. Enforcement of token counts depends on
   the provider. The response body must fit in 1 MiB. Hints are shortened
   to 120 characters and summaries must fit in 240 UTF-8 bytes.
@@ -81,6 +156,8 @@ To use the TOML credential at the same endpoint, set `key_ref` to
   Failed attempts, timeouts and discarded answers count. A restart resets
   the counter. The listener also honors `-limit` (default 10). Waiting costs
   zero model calls.
-- Planning accepts only an index into the supplied list. The selected option
+- Planning accepts only an index into the supplied list. Chat returns a
+  decimal index. Native APIs must return one `choose_option` call with a
+  single integer field, for example `{"index":0}`. The selected option
   is untrusted. The caller must verify permission, current state and budgets
   before any action. The model adapter cannot dispatch tools.
