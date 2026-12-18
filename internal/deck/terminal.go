@@ -70,7 +70,7 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 		}
 	}()
 	graphics = graphics && probe()
-	art := banner(graphics)
+	uploaded := false
 	var previous frame
 	var refresh time.Time
 	width, height := -1, -1
@@ -83,9 +83,9 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 		if err != nil {
 			return "", err
 		}
-		small := w < 80 || h < 24
+		small := w < 60 || h < 18
 		if w != width || h != height {
-			if graphics && width >= 80 && height >= 24 {
+			if graphics && width >= 60 && height >= 24 {
 				fmt.Print(removeArt)
 			}
 			width, height = w, h
@@ -98,13 +98,17 @@ func Dashboard(ctx context.Context, profile string, graphics, contrast bool, loa
 						quit = "Stop helper and quit"
 					}
 				}
-				fmt.Print("Resize to 80 x 24   [Q] " + quit)
+				fmt.Print("Resize to 60 x 18   [Q] " + quit)
 				d.confirm = ""
 			} else {
-				fmt.Print(art)
-				if graphics {
-					// Re-place the existing image without resending the PNG.
-					art = "\x1b_Ga=p,i=1907,q=2,c=80,r=6,C=1\x1b\\"
+				d.width, d.height = w, h
+				if h >= 24 {
+					if graphics && uploaded {
+						fmt.Printf("\x1b_Ga=p,i=1907,q=2,c=%d,r=6,C=1\x1b\\", w)
+					} else {
+						fmt.Print(sizedBanner(graphics, w))
+						uploaded = graphics
+					}
 				}
 			}
 			previous = frame{}

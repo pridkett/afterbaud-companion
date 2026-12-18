@@ -12,6 +12,7 @@ import (
 	"afterbaud-companion/internal/model"
 	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/service"
+	"afterbaud-companion/internal/shift"
 )
 
 // Return the terminal to normal line input while running the same commands
@@ -79,7 +80,14 @@ func home(ctx context.Context) error {
 		case "setup":
 			err = setup(ctx, []string{"--profile", selected}, os.Stdin, out.Writer)
 		case "scan":
-			err = scan(ctx, []string{"--profile", selected})
+			fmt.Fprintln(out, "Checking game access...")
+			var board *link.Board
+			board, _, err = openBoard(ctx, selected)
+			if err == nil {
+				h.Catalog = board.GameAccess(shift.Solo)
+				board.Close()
+				_, err = deck.Dashboard(ctx, selected, false, !out.color, func(context.Context) deck.Player { return deck.Player{Home: &h} })
+			}
 		case "test":
 			err = checkModel(ctx, router, model.Hints)
 		case "start":
@@ -97,7 +105,7 @@ func home(ctx context.Context) error {
 		}
 		if err != nil {
 			fmt.Fprintln(out, out.paint("1;31", "Error"), err)
-		} else if action != "scan" && action != "test" {
+		} else if action != "test" {
 			continue
 		}
 		if _, err := ui.ask("Press Enter to return to the dashboard.", false); err != nil {

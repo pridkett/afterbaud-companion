@@ -129,14 +129,16 @@ func abs(x int) int {
 	return x
 }
 
-func banner(graphics bool) string {
+func banner(graphics bool) string { return sizedBanner(graphics, 80) }
+
+func sizedBanner(graphics bool, width int) string {
 	m := panorama()
 	var out strings.Builder
 	if graphics {
 		var data bytes.Buffer
 		png.Encode(&data, m)
 		raw := base64.StdEncoding.EncodeToString(data.Bytes())
-		params := "a=T,q=2,f=100,i=1907,c=80,r=6,C=1,"
+		params := fmt.Sprintf("a=T,q=2,f=100,i=1907,c=%d,r=6,C=1,", width)
 		for len(raw) > 0 {
 			n := min(4096, len(raw))
 			more := 0
@@ -148,14 +150,14 @@ func banner(graphics bool) string {
 			raw = raw[n:]
 		}
 	} else {
-		// A crisp 80-column ANSI interpretation with a text wordmark.
+		// An ANSI interpretation with a text wordmark.
 		index := func(x, y int) int {
-			p := m.RGBAAt(x*5+2, y*5+2)
+			p := m.RGBAAt((2*x+1)*200/width, y*5+2)
 			return 16 + 36*(int(p.R)/43) + 6*(int(p.G)/43) + int(p.B)/43
 		}
 		for y := 0; y < 12; y += 2 {
 			fmt.Fprintf(&out, "\x1b[%d;1H", y/2+1)
-			for x := 0; x < 80; x++ {
+			for x := 0; x < width; x++ {
 				fmt.Fprintf(&out, "\x1b[38;5;%d;48;5;%dm▀", index(x, y), index(x, y+1))
 			}
 		}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"afterbaud-companion/internal/config"
+	"afterbaud-companion/internal/deck"
 	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/shift"
@@ -75,6 +76,20 @@ func scan(ctx context.Context, args []string) error {
 }
 
 func showCatalog(w display, b *link.Board) {
+	if w.interactive && w.width >= 56 {
+		entries := b.GameAccess(shift.Solo)
+		if len(entries) > 0 {
+			fmt.Fprintln(w, w.paint("1;36", deck.AccessLine(link.Access{}, w.width, true)))
+			for _, entry := range entries {
+				fmt.Fprintln(w, safeText(deck.AccessLine(entry, w.width, false)))
+				if entry.Note != "" {
+					fmt.Fprintln(w, "  "+safeText(entry.Note))
+				}
+			}
+			fmt.Fprintln(w, "Board hints depend on the in-game invite option.")
+			return
+		}
+	}
 	rows := b.CatalogWithSolo(shift.Solo)
 	if len(rows) == 0 {
 		fmt.Fprintln(w, w.paint("33", "No game grants found. Check the player key."))

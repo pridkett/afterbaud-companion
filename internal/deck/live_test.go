@@ -6,6 +6,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/model"
 	"afterbaud-companion/internal/service"
 )
@@ -33,7 +34,7 @@ func TestLiveFrames(t *testing.T) {
 	sgr := regexp.MustCompile("\x1b\\[[0-9;]+m")
 	for _, key := range []byte("123jcmnspnxnrn") {
 		d.key(key)
-		for y, row := range d.frame() {
+		for y, row := range d.frame()[6:] {
 			plain := sgr.ReplaceAllString(row, "")
 			if strings.ContainsAny(plain, "\x1b\r\n") || strings.Contains(plain, "secret") || utf8.RuneCountInString(plain) != 80 {
 				t.Fatalf("key %c row %d: %q", key, y+7, plain)
@@ -71,7 +72,7 @@ func TestHomeFrames(t *testing.T) {
 	frameText := func() string {
 		t.Helper()
 		var screen strings.Builder
-		for i, line := range d.frame() {
+		for i, line := range d.frame()[6:] {
 			plain := sgr.ReplaceAllString(line, "")
 			if utf8.RuneCountInString(plain) != 80 || strings.ContainsRune(plain, '\x1b') {
 				t.Fatalf("bad home row %d: %q", i+7, plain)
@@ -98,5 +99,26 @@ func TestHomeFrames(t *testing.T) {
 	d.Helper.State = "available"
 	if !strings.Contains(frameText(), "Stop helper and quit") {
 		t.Fatal("unclear exit behavior")
+	}
+}
+
+func TestResponsiveDashboard(t *testing.T) {
+	sgr := regexp.MustCompile("\x1b\\[[0-9;]+m")
+	for _, size := range [][2]int{{60, 18}, {80, 24}, {132, 40}} {
+		w, h := size[0], size[1]
+		home := &Home{Profile: "home", Model: "small", Games: []string{"lord-native"}}
+		d := panel{width: w, height: h, Player: Player{Home: home, Helper: service.Snapshot{State: "stopped"}}}
+		for _, footer := range []string{"[Q] Quit", "[J] More"} {
+			f := d.frame()
+			if len(f) != h || !strings.Contains(f[h-1], footer) {
+				t.Fatalf("%dx%d missing %s: %q", w, h, footer, f[len(f)-1])
+			}
+			for i, line := range f {
+				if line != "" && utf8.RuneCountInString(sgr.ReplaceAllString(line, "")) != w {
+					t.Fatalf("%dx%d row %d: %q", w, h, i, line)
+				}
+			}
+			home.Catalog = make([]link.Access, 42)
+		}
 	}
 }

@@ -17,6 +17,19 @@ func (b *Board) Catalog() []string { return b.CatalogWithSolo(nil) }
 
 func (b *Board) CatalogWithSolo(solo func(*Board, string) string) []string {
 	var rows []string
+	for _, e := range b.GameAccess(solo) {
+		rows = append(rows, e.line)
+	}
+	return rows
+}
+
+type Access struct {
+	ID, Rights, Advice, Solo, Sharing, Reporting, Note string
+	line                                               string
+}
+
+func (b *Board) GameAccess(solo func(*Board, string) string) []Access {
+	rows := []Access{}
 	bridge, reports := b.bridge(), b.reportSupported() && b.boardID != "" && b.accountID != ""
 	for _, g := range b.games {
 		if strings.HasPrefix(g.ID, "@") {
@@ -75,14 +88,14 @@ func (b *Board) CatalogWithSolo(solo func(*Board, string) string) []string {
 		if len(notes) > 0 {
 			row += "  " + strings.Join(notes, ", ")
 		}
-		rows = append(rows, row)
+		rows = append(rows, Access{g.ID, strings.Join(g.Rights, ","), advice, play, sharing, reporting, strings.Join(notes, ", "), row})
 	}
 	for _, g := range b.terminal {
-		rows = append(rows, fmt.Sprintf("%s  terminal only  advice=no solo=no sharing=no reporting=no  %s", g.ID, g.Name))
+		rows = append(rows, Access{ID: g.ID, Note: "Terminal only", line: fmt.Sprintf("%s  terminal only  advice=no solo=no sharing=no reporting=no  %s", g.ID, g.Name)})
 	}
 	for _, id := range b.selected {
 		if !slices.ContainsFunc(b.games, func(g Game) bool { return g.ID == id }) && !slices.ContainsFunc(b.terminal, func(g terminalGame) bool { return g.ID == id }) {
-			rows = append(rows, id+"  missing grant or installation removed")
+			rows = append(rows, Access{ID: id, Note: "Grant or installation removed", line: id + "  missing grant or installation removed"})
 		}
 	}
 	return rows

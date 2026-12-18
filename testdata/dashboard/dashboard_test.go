@@ -122,9 +122,12 @@ keys x
 wait Confirm
 keys y
 wait HELPER  /  disconnected
+resize 54 16
+wait Resize to 60 x 18
 resize 64 18
-wait Resize to 80 x 24
+wait disconnected
 resize 100 30
+sleep 250ms
 wait HELPER  /  disconnected
 resize 80 24
 sleep 200ms
