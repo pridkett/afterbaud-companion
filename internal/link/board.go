@@ -29,6 +29,7 @@ type Board struct {
 	session            *mcp.ClientSession
 	games              []Game
 	tools              map[string]bool
+	schemas            map[string]json.RawMessage
 	boardID, accountID string
 	selected           []string
 	keyHash            [sha256.Size]byte
@@ -164,10 +165,19 @@ func (b *Board) discover(ctx context.Context, expected *profile.Profile, key str
 		b.games = append(b.games, g)
 	}
 	// The SDK iterator follows nextCursor until the last page.
+	b.schemas = make(map[string]json.RawMessage)
 	for t, err := range b.session.Tools(ctx, nil) {
 		if err != nil || t == nil {
 			return errors.New("could not list authorized tools")
 		}
+		if b.tools[t.Name] {
+			return errors.New("ambiguous tool catalog")
+		}
+		schema, err := json.Marshal(t.InputSchema)
+		if err != nil {
+			return errors.New("invalid input schema")
+		}
+		b.schemas[t.Name] = schema
 		b.tools[t.Name] = true
 	}
 	return nil
