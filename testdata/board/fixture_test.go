@@ -37,6 +37,8 @@ type fixtureBoard struct {
 	player                               int64
 	boardID, origin, token, home         string
 	requests, inBytes, outBytes, replies atomic.Int64
+	reports                              atomic.Int64
+	loseReport                           atomic.Bool
 }
 
 func newFixture(t *testing.T, game string, env ...string) *fixtureBoard {
@@ -108,6 +110,14 @@ func newFixture(t *testing.T, game string, env ...string) *fixtureBoard {
 		if json.Unmarshal(raw, &q) == nil && q.Params.Name == "afterbaud_companion_reply" &&
 			json.Unmarshal(rec.Body.Bytes(), &res) == nil && res.Result != nil && !res.Result.IsError {
 			f.replies.Add(1)
+		}
+		if q.Params.Name == "afterbaud_report_game" {
+			f.reports.Add(1)
+			if f.loseReport.Swap(false) {
+				// Discard the reply only after the real broker has run.
+				w.WriteHeader(http.StatusBadGateway)
+				return
+			}
 		}
 		for k, v := range rec.Header() {
 			w.Header()[k] = v

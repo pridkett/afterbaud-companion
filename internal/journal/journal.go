@@ -11,11 +11,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"afterbaud-companion/internal/ledger"
 	"afterbaud-companion/internal/policy"
 )
 
 var (
-	ErrBusy        = errors.New("another writer is active for this character")
+	ErrBusy        = ledger.ErrBusy
 	ErrPending     = errors.New("action outcome uncertain, reconcile before further writes")
 	ErrStale       = errors.New("stale revision, refresh state and replan")
 	ErrRejected    = errors.New("action rejected")
@@ -185,7 +186,7 @@ func (j *Journal) finish(out Outcome, err error) error {
 	next.Pending = nil
 	next.Started = time.Time{}
 	receipts := append(slices.Clone(next.Receipts), Receipt{
-		At: time.Now().UTC(), Digest: digest([]byte(in.Tool + "\x00" + in.Args)), Outcome: out,
+		At: time.Now().UTC(), Digest: ledger.Digest([]byte(in.Tool + "\x00" + in.Args)), Outcome: out,
 	})
 	next.Receipts = receipts[max(0, len(receipts)-history):]
 	if err := j.publish(next); err != nil {

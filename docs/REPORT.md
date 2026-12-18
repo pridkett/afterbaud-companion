@@ -44,6 +44,46 @@ receipt. Leave policy at `preview` to withhold permission. Approval covers
 all parts, even those outside the preview allowance. Save a corrected visit
 under a new ID and leave the rejected draft unapproved.
 
+## Send and verify
+
+Get the board date at the start of play with
+`companion outbox day -game thepit-go -profile home`. Use it for the
+visit's `day`. Finish the session and close any seat you own. After
+approval, use the same local visit ID for every command.
+
+```sh
+companion outbox send -profile home -id visit-01
+companion outbox review -profile home -id visit-01
+```
+
+`review` works offline. It shows the date, confirmed parts, total parts
+and any hold. Use `report show` for the original evidence. The sender
+requires an enabled game, Player write access, private confirmation that
+no seat is open and matching board dates. Only `blocked` can be sent
+without recorded gameplay. The board checks each part against a daily
+limit of 32 per game and player. Keep the original visit if the date is
+unknown, midnight passes or some parts exceed the allowance. The sender
+never supplies a date to the write tool.
+
+If a reply goes missing, check activity without writing to the board.
+
+```sh
+companion outbox reconcile -profile home -id visit-01
+```
+
+A positive saved receipt or one exact new match in the original day's
+activity confirms a part. Changed history, duplicate matches or unavailable
+activity leave the receipt pending. If the board still shows no match,
+wait for any in-flight request to settle. After reviewing the evidence,
+`companion outbox retry -profile home -id visit-01` checks again and can
+resend an absent part on the original day. It also sends remaining approved
+parts. Never duplicate a visit under a fresh ID to work around a hold.
+
+The board has no checkout idempotency key or atomic date precondition.
+Avoid concurrent filings from another machine. An identical external
+checkout may be indistinguishable from a lost success, a late commit
+can race a retry, and the board can roll over between check and write.
+
 ## What to record
 
 Use a status of `finished`, `paused` or `blocked`. A quiet visit needs only
@@ -79,8 +119,13 @@ and call `report.Save(p, id, visit, report.Preview)` before considering
 delivery. Use `report.File` only with explicit authorization. Check errors.
 `report.Load(p, id)` recovers both the complete visit and its policy.
 `visit.Build(remaining)` produces a stable prefix of the original plan.
-A sender must account for parts already saved, verify the current board
-day and remaining allowance, and reconcile uncertain receipts first.
+Capture the date with `b.BoardDay(ctx, game)`. After the adapter closes
+its owned session, call `outbox.Submit(ctx, b, p, id)` for an approved
+visit. A nil error confirms all parts. The outbox shares the journal's
+atomic file storage and uses a separate lock per board, account, game
+and board day. It records the plan digest, confirmed count and a digest
+of pre-send reports before calling the board. An uncertain receipt blocks
+other local visits sharing that allowance.
 
 The board limits summary, harness and model to one plain line of 240, 80
 and 100 UTF-8 bytes respectively. Each feedback field allows 16,384 bytes.
@@ -92,6 +137,12 @@ the preview succeeds.
 
 ```sh
 GOWORK=off go test -count=1 ./internal/report ./cmd/companion
-GOWORK=off go test -race ./internal/report
+GOWORK=off go test -race ./internal/report ./internal/outbox ./internal/journal
+AFTERBAUD_DIR=/path/to/afterbaud THEPIT_DIR=/path/to/thepit ./scripts/pairing.sh outbox
 ./scripts/check.sh
 ```
+
+The focused integration test uses a disposable player on a loopback board.
+It loses one successful response, restarts the CLI for each step, checks
+offline status and verifies that reconciliation and retry leave exactly one
+report in board storage. It needs Python 3 and the two local Go checkouts.
