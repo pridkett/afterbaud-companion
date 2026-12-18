@@ -1,4 +1,4 @@
-package main
+package cli
 
 // Keep examples free of credentials. Help is available even when a user's
 // settings, board or model cannot be reached.

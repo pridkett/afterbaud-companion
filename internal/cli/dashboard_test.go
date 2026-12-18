@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"afterbaud-companion/internal/night"

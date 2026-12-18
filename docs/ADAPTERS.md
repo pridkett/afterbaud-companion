@@ -80,12 +80,12 @@ unavailable worker. Reconnect after worker or grant changes.
   from the tool name.
 - Add a fixture with changed field types, missing controls and overlapping
   signatures. Assert zero game calls on discovery and unsupported jobs.
-  [TestCatalogContracts](../cmd/companion/catalog_test.go) supplies a
+  [TestCatalogContracts](../internal/cli/catalog_test.go) supplies a
   runnable paginated server. [TestAutonomousShiftRenamed](../testdata/board/shift_test.go)
   runs a renamed worker against a disposable Afterbaud board.
 
 ```sh
-GOWORK=off go test -count=1 ./cmd/companion ./internal/link ./internal/shift
+GOWORK=off go test -count=1 ./internal/cli ./internal/link ./internal/shift
 ./scripts/check.sh
 AFTERBAUD_DIR=../Renegade THEPIT_DIR=../thepit ./scripts/shift.sh
 ```

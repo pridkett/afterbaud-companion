@@ -73,7 +73,7 @@ It cannot recognize arbitrary secrets disguised as gameplay data.
 
 ```sh
 GOWORK=off go test -count=1 -v ./internal/journal
-GOWORK=off go test -race -count=1 ./internal/journal ./cmd/companion
+GOWORK=off go test -race -count=1 ./internal/journal ./internal/cli
 ./scripts/check.sh
 ```
 
