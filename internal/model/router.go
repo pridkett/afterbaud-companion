@@ -69,6 +69,7 @@ type route struct {
 	timeout time.Duration
 	mu      sync.Mutex
 	left    int
+	used    int
 }
 
 var (
@@ -190,6 +191,18 @@ func (r *Router) Remaining(task Task) int {
 	return p.remaining()
 }
 
+// Calls counts reservations even when the profile has no lifetime cap.
+// A listener can have a separate, shorter limit for its own run.
+func (r *Router) Calls(task Task) int {
+	p := r.routes[task]
+	if p == nil {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.used
+}
+
 func (p *route) remaining() int {
 	if p == nil {
 		return 0
@@ -205,6 +218,7 @@ func (p *route) reserve() error {
 	if p.left == 0 {
 		return ErrBudget
 	}
+	p.used++
 	if p.left > 0 {
 		p.left--
 	}
@@ -228,7 +242,7 @@ func (r *Router) Describe(task Task) (string, error) {
 	var fields string
 	switch task {
 	case Hints:
-		fields = "submitted question, panel, player stats, visible object names, verbs and relative coordinates"
+		fields = "submitted question, panel, live player counters, visible objects and available read-only game tool results (including saved player stats and rules)"
 	case Planning:
 		fields = "game, goal, numeric stats and available options"
 	case Summaries:

@@ -22,7 +22,7 @@ func TestBREYear(t *testing.T) {
 	defer slog.SetDefault(old)
 	var mu sync.Mutex
 	var replay []byte
-	var purchases, replays, news, closes int
+	var balances, purchases, replays, news, closes int
 	var board *fixtureBoard
 	var leave func()
 	filter := func(next http.Handler) http.Handler {
@@ -67,6 +67,12 @@ func TestBREYear(t *testing.T) {
 			}
 			json.Unmarshal(rec.Body.Bytes(), &response)
 			f := response.Result.StructuredContent
+			if strings.HasSuffix(name, "get_realm_balances") {
+				balances++
+				if string(args) != "{}" {
+					t.Error("unexpected balance arguments")
+				}
+			}
 			if strings.HasSuffix(name, "open_console") && (!in.Existing || !in.New) {
 				t.Error("unguarded entry")
 			}
@@ -118,7 +124,7 @@ func TestBREYear(t *testing.T) {
 	if out, err := seed.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
-	f.play(t, "ansi", `
+	f.playWithModel(t, "ansi", `
 wait Press Any Key
 keys enter
 wait Ask companion
@@ -131,9 +137,9 @@ keys esc
 wait Ask companion
 type !1
 wait Question >
-type Where now?
+type how much money do I have?
 keys enter
-wait Try the gate.
+wait You have 100000 GM on hand and 0 GM in the bank.
 keys enter
 wait Ask companion
 expect Play Game
@@ -141,7 +147,53 @@ keys 0
 wait Turns completed
 keys enter
 wait-exit
-`, "--dir", dir, "--ansi=yes")
+`, "You have 100000 GM on hand and 0 GM in the bank.", 2, func(w http.ResponseWriter, r *http.Request, round int64) {
+		raw, _ := io.ReadAll(r.Body)
+		var chat struct {
+			Messages []struct {
+				Role, Content string
+				CallID        string `json:"tool_call_id"`
+			}
+			Tools []struct{ Function struct{ Name string } }
+		}
+		if json.Unmarshal(raw, &chat) != nil || len(chat.Messages) < 2 || !strings.Contains(chat.Messages[0].Content, "Barren Realms Elite") {
+			t.Error("missing BRE role or incorrect question")
+			return
+		}
+		var scene struct {
+			Question, Panel string
+			Objects         []struct{ Name, Action string }
+		}
+		if json.Unmarshal([]byte(chat.Messages[1].Content), &scene) != nil || scene.Question != "how much money do I have?" || scene.Panel != "Realm menu" || len(scene.Objects) != 5 || scene.Objects[0].Name != "gold" || scene.Objects[0].Action != "100000" {
+			t.Error("missing current realm counters")
+		}
+		for _, secret := range []string{f.token, "Example", "Private news marker", "draft-secret", "open_console", "read_messages", "start_realm_turn"} {
+			if bytes.Contains(raw, []byte(secret)) {
+				t.Error("unsafe model input")
+			}
+		}
+		if round == 1 {
+			if len(chat.Tools) != 3 || chat.Tools[0].Function.Name != "get_realm_balances" || bytes.Contains(raw, []byte("gold_on_hand")) {
+				t.Error("missing tools or prefetched data")
+			}
+			fmt.Fprint(w, `{"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"type":"function","id":"funds","function":{"name":"get_realm_balances","arguments":"{}"}}]}}]}`)
+			return
+		}
+		last := chat.Messages[len(chat.Messages)-1]
+		if len(chat.Messages) != 4 || last.Role != "tool" || last.CallID != "funds" || last.Content != `{"bank":0,"gold_on_hand":100000,"total":100000}` {
+			t.Errorf("missing balance result: %v", last)
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"You have 100000 GM on hand and 0 GM in the bank."}}]}`)
+	}, "--dir", dir, "--ansi=yes")
+	printed, err := f.companion(t, "", "skill", "-profile", "default", "-game", f.game.ID).CombinedOutput()
+	if err != nil || !bytes.Contains(printed, []byte("Barren Realms Elite")) || !bytes.Contains(printed, []byte("get_realm_balances")) || bytes.Contains(printed, []byte("100000")) || bytes.Contains(printed, []byte(f.token)) {
+		t.Errorf("skill inspection failed or returned private state: %v", err)
+	}
+	mu.Lock()
+	if balances != 1 {
+		t.Errorf("got %d balance reads, want one", balances)
+	}
+	mu.Unlock()
 	run := func(fail bool, opts ...string) string {
 		t.Helper()
 		args := append([]string{"play", "-game", "bre-native", "-character", "Example", "-deterministic", "-turns", "1"}, opts...)

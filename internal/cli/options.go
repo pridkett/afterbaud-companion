@@ -28,7 +28,7 @@ func optionsFor(topic string) *options {
 	switch cmd {
 	case "init":
 		o.StringVar(&o.profile, "profile", "default", "Choose a profile `name`. For a paired profile, go directly to LLM setup.")
-	case "scan", "listen":
+	case "scan", "listen", "skill":
 		o.StringVar(&o.profile, "profile", "", "Use profile `name`. Without it, try the default profile, then board settings.")
 	case "dashboard", "night", "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
 		o.StringVar(&o.profile, "profile", "default", "Saved player profile `name`.")
@@ -77,6 +77,8 @@ func optionsFor(topic string) *options {
 			break
 		}
 		o.StringVar(&o.task, "task", "hints", "Choose a `task` from hints, planning or summaries.")
+	case "skill":
+		o.StringVar(&o.game, "game", "", "Installation ID from scan. Required.")
 	case "listen":
 		o.StringVar(&o.game, "game", "exultimate", "Installation `ID` with listen support from scan.")
 		o.IntVar(&o.limit, "limit", 0, "Cap model calls at `N` for this launch. A smaller profile budget still applies.")

@@ -79,11 +79,16 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 	notice("Listening for /ask. Press Ctrl+C to stop.")
 	for unlimited := limit == 0; unlimited || limit > 0; {
 		if p.eligible() {
-			if !unlimited {
-				limit--
+			skill, err := b.Skill(ctx, game)
+			if err != nil {
+				return err
 			}
 			p.Stats = nil
-			tip, err := m.GameHint(ctx, family, p.Scene)
+			before := m.Calls(model.Hints)
+			tip, err := m.GuidedHint(ctx, family, p.Scene, skill, limit)
+			if !unlimited {
+				limit -= m.Calls(model.Hints) - before
+			}
 			if err != nil {
 				return err
 			}
@@ -104,7 +109,7 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 					return errors.New("tip unconfirmed. Check the game before restarting")
 				}
 				notice("Private tip acknowledged.")
-				if limit == 0 {
+				if !unlimited && limit == 0 {
 					break
 				}
 				p, err = read()

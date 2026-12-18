@@ -280,21 +280,30 @@ func (b *Board) startHint(ctx context.Context, r *model.Router, q question) *job
 		scene := q.Scene
 		scene.Stats = nil
 		scene.Question = q.Text
-		game := q.Game
 		if scene.Panel == "" {
-			// Discard unscoped objects from board-menu questions.
+			// Board questions and older doors can both lack a scene.
+			// Never assume a location or forward panel-less objects.
 			scene = model.Scene{Question: q.Text, Panel: "private question"}
 		}
-		if reply := b.playerAdvice(ctx, game, &scene); reply != "" {
-			j.source = "Player stats / no model call"
-			if len(scene.Stats) == 0 {
-				j.source = "Stats unavailable / no model call"
+		// Keep the older local stat shortcut only for workers without a skill.
+		// A skill-enabled question always reaches the model and its tools.
+		if b.gameTool(q.Game, skillTool) == "" {
+			if reply := b.playerAdvice(ctx, q.Game, &scene); reply != "" {
+				j.source = "Player stats / no model call"
+				if len(scene.Stats) == 0 {
+					j.source = "Stats unavailable / no model call"
+				}
+				j.answer = reply
+				return
 			}
-			j.answer = reply
+		}
+		skill, err := b.Skill(ctx, q.Game)
+		if err != nil {
+			j.source = "Game skill unavailable"
 			return
 		}
 		j.source = "Model error"
-		answer, err := r.GameHint(ctx, game, scene)
+		answer, err := r.GuidedHint(ctx, q.Game, scene, skill, r.Remaining(model.Hints))
 		if err == nil {
 			j.source = "Model reply"
 			if len(scene.Stats) > 0 {

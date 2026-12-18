@@ -96,12 +96,43 @@ func (f *fixtureBoard) startWorld(t *testing.T, socket string, opts ...string) {
 
 func (f *fixtureBoard) play(t *testing.T, profile, script string, gameArgs ...string) {
 	t.Helper()
+	read := map[string]string{"thepit": "get_gladiator_status", "usurper-go": "get_adventurer_status", "exultimate": "get_avatar_status"}[f.game.ID]
+	f.playWithModel(t, profile, script, "Try the gate.", 2, func(w http.ResponseWriter, r *http.Request, round int64) {
+		if round == 1 {
+			checkModelRequest(t, r, f.token, f.game.ID)
+			fmt.Fprintf(w, `{"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"status","type":"function","function":{"name":%q,"arguments":"{}"}}]}}]}`, read)
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		var chat struct {
+			Messages []struct {
+				Role, Content string
+				ID            string `json:"tool_call_id"`
+			}
+		}
+		if json.Unmarshal(raw, &chat) != nil || len(chat.Messages) != 4 || bytes.Contains(raw, []byte(f.token)) || bytes.Contains(raw, []byte("draft-secret")) {
+			t.Error("invalid tool round")
+			return
+		}
+		last := chat.Messages[3]
+		var data map[string]any
+		field := "hp"
+		if f.game.ID == "exultimate" {
+			field = "stats"
+		}
+		if last.Role != "tool" || last.ID != "status" || json.Unmarshal([]byte(last.Content), &data) != nil || data[field] == nil {
+			t.Errorf("missing %s result", read)
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"Try the gate."}}]}`)
+	}, gameArgs...)
+}
+
+func (f *fixtureBoard) playWithModel(t *testing.T, profile, script, answer string, wantCalls int64, respond func(http.ResponseWriter, *http.Request, int64), gameArgs ...string) {
+	t.Helper()
 	f.setup(t)
 	var calls, answers atomic.Int64
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		checkModelRequest(t, r, f.token)
-		fmt.Fprint(w, `{"choices":[{"message":{"content":"Try the gate."}}]}`)
+		respond(w, r, calls.Add(1))
 	}))
 	t.Cleanup(model.Close)
 	f.startHelper(t, "North", model.URL)
@@ -116,7 +147,7 @@ func (f *fixtureBoard) play(t *testing.T, profile, script string, gameArgs ...st
 			if q.Op != "poll" || r.Answer == "" {
 				return
 			}
-			if r.Answer != "Try the gate." {
+			if r.Answer != answer {
 				t.Error("unexpected answer")
 			}
 			if answers.Add(1) == 1 {
@@ -132,7 +163,7 @@ func (f *fixtureBoard) play(t *testing.T, profile, script string, gameArgs ...st
 	if err := cmd.Run(); err != nil {
 		t.Errorf("AgentTerm: %v", err)
 	}
-	if calls.Load() != 1 || f.replies.Load() != 1 || answers.Load() != 1 {
+	if calls.Load() != wantCalls || f.replies.Load() != 1 || answers.Load() != 1 {
 		t.Fatalf("model calls %d, accepted %d, delivered %d", calls.Load(), f.replies.Load(), answers.Load())
 	}
 }

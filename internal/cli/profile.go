@@ -25,6 +25,7 @@ func init() {
 	register("init", "Set up a player profile and an optional LLM for hints", func(ctx context.Context, args []string) error {
 		return setup(ctx, args, os.Stdin, output(ctx).Writer)
 	})
+	register("skill", "Show the installed game guide and available player reads", showSkill)
 	register("scan", "List game IDs, permissions and available tools", scan)
 }
 
@@ -59,6 +60,35 @@ func openBoard(ctx context.Context, name string) (*link.Board, *profile.Profile,
 		return nil, nil, err
 	}
 	return b, &p, nil
+}
+
+func showSkill(ctx context.Context, args []string) error {
+	flags := optionsFor("skill")
+	if err := parseFlags(flags.FlagSet, args); err != nil {
+		return err
+	}
+	if flags.game == "" {
+		return errors.New("choose an installation with -game")
+	}
+	b, _, err := openBoard(ctx, flags.profile)
+	if err != nil {
+		return err
+	}
+	defer b.Close()
+	skill, err := b.Skill(ctx, flags.game)
+	if err != nil {
+		return err
+	}
+	if skill.Title == "" {
+		return errors.New("this worker does not publish a companion skill")
+	}
+	out := output(ctx)
+	fmt.Fprintln(out, safeText(skill.Title))
+	fmt.Fprintln(out, safeText(skill.Instructions))
+	for _, t := range skill.Tools {
+		fmt.Fprintln(out, t.Name, safeText(t.Description))
+	}
+	return nil
 }
 
 func scan(ctx context.Context, args []string) error {

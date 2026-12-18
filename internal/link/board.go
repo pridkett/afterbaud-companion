@@ -1,5 +1,5 @@
 // Package link exposes a deliberately small set of Afterbaud operations.
-// The language model never receives an MCP client or a tool catalog.
+// The model sees approved game reads without the board client or credentials.
 package link
 
 import (
@@ -31,6 +31,8 @@ type Board struct {
 	games              []Game
 	terminal           []terminalGame
 	tools              map[string]bool
+	readOnly           map[string]bool
+	descriptions       map[string]string
 	schemas            map[string]json.RawMessage
 	boardID, accountID string
 	selected           []string
@@ -195,6 +197,8 @@ func (b *Board) discover(ctx context.Context, expected *profile.Profile, key str
 		b.terminal = append(b.terminal, item)
 	}
 	// The SDK iterator follows nextCursor until the last page.
+	b.descriptions = make(map[string]string)
+	b.readOnly = make(map[string]bool)
 	b.schemas = make(map[string]json.RawMessage)
 	for t, err := range b.session.Tools(ctx, nil) {
 		if err != nil || t == nil {
@@ -209,6 +213,10 @@ func (b *Board) discover(ctx context.Context, expected *profile.Profile, key str
 		}
 		b.schemas[t.Name] = schema
 		b.tools[t.Name] = true
+		if !strings.Contains(t.Description, key) && !strings.Contains(t.Name, key) {
+			b.descriptions[t.Name] = t.Description
+		}
+		b.readOnly[t.Name] = t.Annotations != nil && t.Annotations.ReadOnlyHint
 	}
 	return nil
 }

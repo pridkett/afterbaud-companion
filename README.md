@@ -22,6 +22,7 @@ starts listening for that game. Leave the dashboard open while playing.
 | `companion model show`, `model compare`, `model check` | Inspect a route or compare fictional examples offline. Use `check` for one synthetic request. |
 | `companion play` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md), [Trade Wars](docs/TRADEWARS.md), [The Realms](docs/REALMS.md), [Kitty Planets](docs/PLANETS.md) or [headless Exultimate](docs/HEADLESS.md) with a turn budget, private notes and optional checkout delivery. |
 | `companion night` | [Preview and schedule game visits](docs/NIGHT.md), run once, pause, skip or review the latest board day. |
+| `companion skill -game ID` | Show the installed [game guide and eligible advice tools](docs/ADAPTERS.md#publishing-a-game-skill). |
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
 | `companion status`, `pause`, `resume`, `stop` | Inspect and control the service locally. |
 | `companion report`, `companion outbox` | [Preview, approve, send and reconcile player checkouts](docs/REPORT.md). |
@@ -176,6 +177,14 @@ when the adapter name differs. With an available helper, choose **O → 1 → A*
 the default graphical menu to ask a private question
 without launching a game. Terminal-only entries are for display.
 
+The helper gives its model [read-only MCP tools](docs/MODELS.md#private-questions-and-mcp-tools)
+when the game supports them. For example, in [BRE](docs/BRE.md) the model
+can check saved gold and bank deposits before answering a money question.
+Each model round counts toward your call budget. Games publish their
+own instructions and read-only tools through `companion_skill`. After
+updating the worker, reconnect and try
+`companion skill -profile home -game bre-native` to inspect the guide.
+
 ### Player profiles
 
 Run `./bin/companion init` for guided setup. Press Enter to use your configured defaults and select one or more installation IDs from the catalog. For unattended setup with the same defaults, run
@@ -217,9 +226,11 @@ Omit `-models models.json` to use the model you set up in the dashboard.
 ```
 
 Select **Laptop** in a participating game and explicitly invite it for tips.
-Simple BRE and LORD stat lookups run locally. Strategy questions go to
-the configured model with available player stats and visible context
-such as the panel, object names, verbs and relative coordinates.
+A submitted question goes to the configured model with visible context
+such as the panel, live counters, object names, verbs and relative coordinates. It
+also receives the game guide and eligible tool definitions. The model
+can request [specific reports](docs/GAMES.md#game-data-for-private-questions)
+such as saved balances or carried items.
 Exultimate also supports a separately approved [F3 action](docs/DELEGATION.md).
 The helper cannot open a console or close a player's seat. Waiting makes no
 model calls. The name is visible to your account on the board.
@@ -261,7 +272,7 @@ The example assumes you run a compatible model service at that address. Set `COM
 
 In the game press **Enter**, type `/ask How do I pick up a key?` and press **Enter** again. A pending question can be answered as soon as you start the listener. Press **F2** to end sharing. **Ctrl+C** stops the listener. F3 is unnecessary. The listener has no gameplay commands, even if shared play is enabled.
 
-**Data boundary.** Connecting the model sends your question, the panel name and the first page's visible object names, verbs and relative coordinates to the URL you chose. Names may identify other players. Leave secrets out of questions. The program omits chat lines, screenshots, inventory IDs, raw responses and board credentials. It keeps no conversation history. The game and your provider may retain their own records. Only use endpoints you trust.
+**Data boundary.** Connecting the model sends your question, the panel name and the first page's visible object names, verbs and relative coordinates to the URL you chose. A worker may also supply an advice guide and let the model request structured game reports. Names may identify other players. Leave secrets out of questions. The program omits chat lines, screenshots, inventory IDs, raw responses and board credentials. It keeps no conversation history. The game and your provider may retain their own records. Only use endpoints you trust.
 
 The foreground loop waits up to eight seconds per board call. Idle waits make no model requests. The default listener has no cap. Use `-limit N` to set one. A lost grant, unavailable seat, failed request or uncertain receipt ends the run. Check the game before restarting. Restart after changing realms. A newer question replaces the old one. Exultimate compares text and visible revisions, so identical questions are ambiguous. Version 1 companion tools use question IDs.
 

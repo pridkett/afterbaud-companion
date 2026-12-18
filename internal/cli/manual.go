@@ -11,7 +11,7 @@ var groups = []struct {
 	title string
 	names []string
 }{
-	{"Get started", []string{"demo", "dashboard", "config", "scan", "init", "model", "version"}},
+	{"Get started", []string{"demo", "dashboard", "config", "scan", "skill", "init", "model", "version"}},
 	{"Play and private questions", []string{"play", "night", "run", "listen", "status", "pause", "resume", "stop"}},
 	{"Notes and feedback", []string{"notebook", "journal", "report", "outbox", "feedback"}},
 }
@@ -93,6 +93,7 @@ var pages = map[string]page{
 		"Print only the settings path, even if the file is missing or malformed. COMPANION_CONFIG selects a file. Otherwise Companion looks for afterbaud-companion/config.toml under XDG_CONFIG_HOME or ~/.config, including on macOS.",
 		[]string{"config path"},
 	},
+	"skill": {"-game ID [-profile NAME]", "Print the game’s private advice guide and available reads without calling the model or looking up player data.", []string{"skill -game bre-native"}},
 	"scan": {
 		"[-profile NAME]",
 		"List grants and support for advice, solo play, sharing and reporting. Use the installation ID with -game, even when the adapter has another name. Terminal-only entries are informational. Discovery opens no console and spends no turns.",
