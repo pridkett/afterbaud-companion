@@ -22,6 +22,32 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 
 Scheduling, shared actions, model switching in the UI and SysOp synthesis are **designs**. The demo has no network access. It cannot disconnect a separately running listener.
 
+## Explore the CLI
+
+Start with `companion --help` for a command index. Running `companion` with no
+arguments still opens the offline demo. After building, use `./bin/companion`
+in place of `companion` if the executable is outside your PATH.
+
+```sh
+companion help start
+companion help environment
+companion help config
+companion model check --help
+companion help notebook dial
+companion help all | less
+```
+
+Use `companion help COMMAND [ACTION]` or append `-h` or `--help` to a command
+or action. Help works offline, even before configuration. Each page explains
+the command, its options and examples. `help start` walks through pairing a
+helper. `help environment` lists overrides. `help all` prints the full manual.
+
+CLI colors are automatic on terminals. Pipes, redirected output, `TERM=dumb`
+and a nonempty `NO_COLOR` use plain text. Put `--color=auto|always|never` or
+`--no-color` before the command to override this behavior. For example, try
+`companion --color=always help all | less -R`. The path from `config path`
+always stays plain. The interactive demo uses its own terminal graphics.
+
 ## Try the interface
 
 Use an 80 × 24 or larger UTF-8 terminal and Go 1.26.5 or later. From the project root run

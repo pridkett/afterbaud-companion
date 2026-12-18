@@ -1,0 +1,189 @@
+package main
+
+// Keep examples free of credentials. Help is available even when a user's
+// settings, board or model cannot be reached.
+type page struct {
+	syntax, description string
+	examples            []string
+}
+
+var groups = []struct {
+	title string
+	names []string
+}{
+	{"Get started", []string{"demo", "config", "scan", "init", "model"}},
+	{"Play and private questions", []string{"play", "run", "listen", "status", "pause", "resume", "stop"}},
+	{"Notes and checkouts", []string{"notebook", "journal", "report", "outbox"}},
+}
+
+var children = map[string][]string{
+	"config":   {"init", "path"},
+	"model":    {"show", "check"},
+	"report":   {"preview", "show", "file"},
+	"outbox":   {"day", "review", "send", "reconcile", "retry"},
+	"notebook": {"prepare", "import", "dial", "export"},
+}
+
+var pages = map[string]page{
+	"play": {
+		"-game ID -character NAME [options]",
+		"Play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags.",
+		[]string{"play -profile home -game thepit -character Traveller -deterministic"},
+	},
+	"demo": {
+		"[-kitty]",
+		"Preview sample data offline in an 80 by 24 terminal. This is the default when you start companion without arguments. Keys here only change the preview.",
+		[]string{"demo", "demo -kitty"},
+	},
+	"config": {
+		"[init | path]",
+		"Show which defaults come from the environment or TOML without printing values. Nonempty environment variables override settings. Saved player and model profiles keep their own endpoints and credential references.",
+		[]string{"config init", "config path", "config"},
+	},
+	"config init": {
+		"[--force]",
+		"Write a commented template with mode 0600. Edit it privately, then run companion config to check the sources. Existing settings are protected unless you pass --force. This command never copies environment secrets into the template.",
+		[]string{"config init", "help config"},
+	},
+	"config path": {
+		"",
+		"Print only the settings path, even if the file is missing or malformed. COMPANION_CONFIG selects a file. Otherwise Companion looks for afterbaud-companion/config.toml under XDG_CONFIG_HOME or ~/.config, including on macOS.",
+		[]string{"config path"},
+	},
+	"scan": {
+		"[-profile NAME]",
+		"Connect to the board and list installation IDs, tool prefixes, grants and capabilities. Discovery opens no console and spends no turns. A missing grant and a worker with no advertised tools are different problems. Check the player key first.",
+		[]string{"scan", "scan -profile home"},
+	},
+	"init": {
+		"[-profile NAME] [-headless -games IDS] [options]",
+		"Pair a player account on a board that supplies verified identities. Press Enter to use configured defaults. Choose installations from the catalog. The profile pins the board and player, stores only a key reference and cannot overwrite another profile. Use a dedicated Player key and HTTPS outside loopback.",
+		[]string{"init", "init -profile home -headless -games exultimate,kitty-planets", "scan -profile home"},
+	},
+	"model": {
+		"show | check [options]",
+		"Inspect or test the provider for one task. TOML and environment defaults configure hints. Use a named model profiles JSON file for planning or summaries. A failed route never switches to another provider.",
+		[]string{"model show", "model check -task hints", "model show -models models.json -task planning"},
+	},
+	"model show": {
+		"[options]",
+		"Inspect the endpoint, model, call budget and fields shared for a task. This works offline and makes no inference request.",
+		[]string{"model show", "model show -models models.json -task summaries"},
+	},
+	"model check": {
+		"[options]",
+		"Send one potentially billable request with fictional data and the task instructions. The command prints the destination first and checks the response without connecting to the board.",
+		[]string{"model check", "model check -models models.json -task planning"},
+	},
+	"run": {
+		"[-profile NAME] [-name NAME] [-models FILE]",
+		"Keep this process running on macOS or Linux. A saved profile and version 1 board tools are required. Select the helper in a game and invite it for tips. Waiting costs no calls. Use another terminal for status, pause, resume or stop. Ctrl+C ends the helper.",
+		[]string{"run -profile home -name Laptop", "status -profile home", "stop -profile home"},
+	},
+	"listen": {
+		"[-game ID] [-limit N] [options]",
+		"Answer private questions in one game in the foreground. In Exultimate press F2 for tips, then Enter and /ask. In Kitty Planets type /ask and use /cancelask to withdraw. A submitted question and visible game details go to the selected model. Idle waits cost no calls. Ctrl+C stops listening.",
+		[]string{"listen -limit 5", "listen -profile home -game kitty-planets"},
+	},
+	"status": {
+		"[-profile NAME]",
+		"Check a running helper from another terminal as the same OS user. Closing this client leaves the service running. An away helper may have exhausted its model budget.",
+		[]string{"status -profile home"},
+	},
+	"pause": {
+		"[-profile NAME]",
+		"Cancel active work and release the current invitation. The local process stays alive. Resume it when you are ready to invite the helper again.",
+		[]string{"pause -profile home", "status -profile home"},
+	},
+	"resume": {
+		"[-profile NAME]",
+		"Reconnect a paused helper. Send a new invitation from the game. Resuming keeps the remaining model budget. Restart the service for a fresh budget.",
+		[]string{"resume -profile home"},
+	},
+	"stop": {
+		"[-profile NAME]",
+		"Shut down the local helper started with run. Its board entry may remain visible until the lease expires. Use Ctrl+C in the original terminal for a foreground listener.",
+		[]string{"stop -profile home"},
+	},
+	"notebook": {
+		"prepare | import | dial | export [options]",
+		"Manage private Markdown offline, scoped to a saved board, player, installation and character. Import existing notes before the first prepare. Notebook commands never send notes to a board or model.",
+		[]string{"notebook prepare -game pit -character Fir", "help notebook dial"},
+	},
+	"notebook prepare": {
+		"-game ID -character NAME [-profile NAME]",
+		"Create a private notebook and roll a persona once, or resume the existing persona. Use the exact same character name on later visits. This does not register a player in the game.",
+		[]string{"notebook prepare -game pit -character Fir"},
+	},
+	"notebook import": {
+		"-game ID -character NAME [-profile NAME] < FILE",
+		"Read reviewed Markdown from standard input before creating a notebook. Include a Persona section with all five dials. Confirm ownership first and omit credentials and transcripts. Existing notebooks are protected.",
+		[]string{"notebook import -game pit -character Fir < THEPIT.md"},
+	},
+	"notebook export": {
+		"-game ID -character NAME -out FILE [-profile NAME]",
+		"Write a new owner-only Markdown file. Keep the identity comment for restore under the same board, account, installation and character. Keep exports private.",
+		[]string{"notebook export -game pit -character Fir -out Fir.md"},
+	},
+	"notebook dial": {
+		"-game ID -character NAME [options]",
+		"Change one persona score. Supply all three change fields. The notebook records the date, old and new values and reason while preserving the first roll.",
+		[]string{"notebook dial -game pit -character Fir -dial risk -value 3 -reason Caution"},
+	},
+
+	"journal": {
+		"-game ID -character NAME [-profile NAME]",
+		"Review recent receipts offline after the writer exits. A pending action might already have taken effect. Check game activity before continuing. This command never retries or clears pending work.",
+		[]string{"journal -profile home -game pit -character Fir"},
+	},
+	"report": {
+		"preview | show | file [options]",
+		"Prepare a private checkout offline. Use one local ID per visit. Review the JSON before approving it. Only outbox commands can send an approved report to the board.",
+		[]string{"report preview -id visit-01 < visit.json", "report show -id visit-01"},
+	},
+	"report preview": {
+		"-id ID [options] < FILE",
+		"Save one visit from standard input and print a JSON preview. Supply a UTF-8 JSON object up to 4 MiB with game and status (finished, paused or blocked). Include the board day when known. Omit credentials and private transcripts.",
+		[]string{"report preview -id visit-01 -remaining 2 < visit.json"},
+	},
+	"report show": {
+		"-id ID [options]",
+		"Read the original evidence and local approval policy. Check each part and the number pending before approving the visit.",
+		[]string{"report show -id visit-01"},
+	},
+	"report file": {
+		"-id ID [options]",
+		"Authorize every part of the visit for later delivery. This only records local approval, including parts outside the preview allowance. Use outbox send separately to submit.",
+		[]string{"report file -id visit-01"},
+	},
+	"outbox": {
+		"day | review | send | reconcile | retry [options]",
+		"Track delivery of approved checkouts. Read the board day before play. After play, close your seat and review the report. Only send and retry can submit parts to the board.",
+		[]string{"outbox day -game thepit-go", "outbox review -id visit-01"},
+	},
+	"outbox day": {
+		"-game ID [-profile NAME]",
+		"Read the board date for an enabled game. Record this date as the day in your visit JSON.",
+		[]string{"outbox day -game thepit-go"},
+	},
+	"outbox review": {
+		"-id ID [-profile NAME]",
+		"Inspect saved delivery status offline. The JSON shows the board day, confirmed parts, total parts and any hold.",
+		[]string{"outbox review -id visit-01"},
+	},
+	"outbox send": {
+		"-id ID [-profile NAME]",
+		"Submit approved parts to the board. Close your game seat first. The board must confirm the original day and Player write access. If a receipt is missing, use reconcile before considering retry.",
+		[]string{"outbox send -id visit-01"},
+	},
+	"outbox reconcile": {
+		"-id ID [-profile NAME]",
+		"Check board activity for missing receipts without submitting a report. Ambiguous matches stay pending. Review the result before deciding whether to retry.",
+		[]string{"outbox reconcile -id visit-01"},
+	},
+	"outbox retry": {
+		"-id ID [-profile NAME]",
+		"Check again and resend an absent part on the original day. This can also submit remaining approved parts. Wait for outstanding requests to settle and review the evidence to avoid duplicate delivery.",
+		[]string{"outbox retry -id visit-01"},
+	},
+}

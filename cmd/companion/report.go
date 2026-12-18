@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"io"
 	"os"
 	"unicode/utf8"
@@ -15,7 +14,7 @@ import (
 )
 
 func init() {
-	register("report", "companion report preview|show|file -id ID [-profile NAME]  Review or authorize a local checkout offline", func(_ context.Context, args []string) error {
+	register("report", "Preview or approve a private checkout offline", func(_ context.Context, args []string) error {
 		return manageReport(args, os.Stdin, os.Stdout)
 	})
 }
@@ -24,14 +23,11 @@ func manageReport(args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 || (args[0] != "preview" && args[0] != "show" && args[0] != "file") {
 		return errors.New("choose report preview, show or file")
 	}
-	flags := flag.NewFlagSet("report", flag.ContinueOnError)
-	name := flags.String("profile", "default", "saved player profile")
-	id := flags.String("id", "", "local visit ID")
-	remaining := flags.Int("remaining", report.DailyLimit, "remaining daily quota for this preview")
-	if err := parseFlags(flags, args[1:]); err != nil {
+	flags := optionsFor("report " + args[0])
+	if err := parseFlags(flags.FlagSet, args[1:]); err != nil {
 		return err
 	}
-	p, err := profile.Load(*name)
+	p, err := profile.Load(flags.profile)
 	if err != nil {
 		return err
 	}
@@ -45,22 +41,22 @@ func manageReport(args []string, in io.Reader, out io.Writer) error {
 			return errors.New("provide one UTF-8 visit JSON object on stdin, up to 4 MiB")
 		}
 	} else {
-		v, policy, err = report.Load(p, *id)
+		v, policy, err = report.Load(p, flags.id)
 		if err != nil {
 			return err
 		}
 	}
-	plan, err := v.Build(*remaining)
+	plan, err := v.Build(flags.remaining)
 	if err != nil {
 		return err
 	}
 	switch args[0] {
 	case "preview":
-		if err := report.Save(p, *id, v, policy); err != nil {
+		if err := report.Save(p, flags.id, v, policy); err != nil {
 			return err
 		}
 	case "file":
-		if err := report.Approve(p, *id); err != nil {
+		if err := report.Approve(p, flags.id); err != nil {
 			return err
 		}
 		policy = report.File

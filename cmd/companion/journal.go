@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -16,27 +15,24 @@ import (
 )
 
 func init() {
-	register("journal", "companion journal -game ID -character NAME [-profile NAME]  Review private action status offline", func(_ context.Context, args []string) error {
+	register("journal", "Review recent receipts and pending game actions offline", func(_ context.Context, args []string) error {
 		return showJournal(args, os.Stdout)
 	})
 }
 
 func showJournal(args []string, out io.Writer) error {
-	flags := flag.NewFlagSet("journal", flag.ContinueOnError)
-	name := flags.String("profile", "default", "saved player profile")
-	game := flags.String("game", "", "enabled installation ID")
-	character := flags.String("character", "", "exact in-game character name")
-	if err := parseFlags(flags, args); err != nil {
+	flags := optionsFor("journal")
+	if err := parseFlags(flags.FlagSet, args); err != nil {
 		return err
 	}
-	p, err := profile.Load(*name)
+	p, err := profile.Load(flags.profile)
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(p.Games, *game) {
+	if !slices.Contains(p.Games, flags.game) {
 		return errors.New("select an enabled installation")
 	}
-	j, err := journal.Open(policy.Target{Board: p.BoardID, Account: p.AccountID, Game: *game, Character: *character})
+	j, err := journal.Open(policy.Target{Board: p.BoardID, Account: p.AccountID, Game: flags.game, Character: flags.character})
 	if err != nil {
 		return err
 	}

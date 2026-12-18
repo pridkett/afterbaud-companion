@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 
 	"afterbaud-companion/internal/model"
@@ -11,22 +10,18 @@ import (
 )
 
 func init() {
-	register("listen", "companion listen [-game exultimate|kitty-planets] [-profile NAME] [-models FILE] [-limit 10]  Answer private questions", listenCommand)
+	register("listen", "Answer questions in one game until you quit or hit a limit", listenCommand)
 }
 
 func listenCommand(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("listen", flag.ContinueOnError)
-	game := flags.String("game", "exultimate", "exultimate or kitty-planets")
-	name := flags.String("profile", "", "saved player profile")
-	path := flags.String("models", "", "model profiles JSON file (defaults to COMPANION_MODELS)")
-	limit := flags.Int("limit", 10, "maximum model calls in this run")
-	if err := parseFlags(flags, args); err != nil {
+	flags := optionsFor("listen")
+	if err := parseFlags(flags.FlagSet, args); err != nil {
 		return err
 	}
-	if *limit < 1 {
+	if flags.limit < 1 {
 		return errors.New("provide a positive call limit")
 	}
-	r, err := model.LoadForListen(*path, *limit)
+	r, err := model.LoadForListen(flags.models, flags.limit)
 	if err != nil {
 		return err
 	}
@@ -34,16 +29,17 @@ func listenCommand(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	lock, err := service.Claim(*name)
+	lock, err := service.Claim(flags.profile)
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	fmt.Println(description)
-	b, _, err := openBoard(ctx, *name)
+	out := output(ctx)
+	fmt.Fprintln(out, out.paint("36", description))
+	b, _, err := openBoard(ctx, flags.profile)
 	if err != nil {
 		return err
 	}
 	defer b.Close()
-	return b.Listen(ctx, *game, r, *limit, func(m string) { fmt.Println(m) })
+	return b.Listen(ctx, flags.game, r, flags.limit, func(m string) { fmt.Fprintln(out, out.paint("32", m)) })
 }

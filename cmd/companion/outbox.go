@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"io"
 	"os"
 
@@ -14,7 +13,7 @@ import (
 )
 
 func init() {
-	register("outbox", "companion outbox day -game ID [-profile NAME]  Read the board day\ncompanion outbox review|send|reconcile|retry -id ID [-profile NAME]  Check or deliver an approved visit", func(ctx context.Context, args []string) error {
+	register("outbox", "Review, send or reconcile an approved checkout", func(ctx context.Context, args []string) error {
 		return manageOutbox(ctx, args, os.Stdout)
 	})
 }
@@ -29,18 +28,11 @@ func manageOutbox(ctx context.Context, args []string, out io.Writer) error {
 	if submit == nil && args[0] != "review" && args[0] != "day" {
 		return errors.New("unknown outbox command")
 	}
-	flags := flag.NewFlagSet("outbox", flag.ContinueOnError)
-	name := flags.String("profile", "default", "saved player profile")
-	var id string
-	if args[0] == "day" {
-		flags.StringVar(&id, "game", "", "enabled installation ID")
-	} else {
-		flags.StringVar(&id, "id", "", "local visit ID")
-	}
-	if err := parseFlags(flags, args[1:]); err != nil {
+	flags := optionsFor("outbox " + args[0])
+	if err := parseFlags(flags.FlagSet, args[1:]); err != nil {
 		return err
 	}
-	p, err := profile.Load(*name)
+	p, err := profile.Load(flags.profile)
 	if err != nil {
 		return err
 	}
@@ -50,14 +42,14 @@ func manageOutbox(ctx context.Context, args []string, out io.Writer) error {
 			return err
 		}
 		defer b.Close()
-		day, err := b.BoardDay(ctx, id)
+		day, err := b.BoardDay(ctx, flags.game)
 		if err != nil {
 			return err
 		}
 		_, err = io.WriteString(out, day+"\n")
 		return err
 	}
-	status, err := outbox.Review(p, id)
+	status, err := outbox.Review(p, flags.id)
 	if err != nil {
 		return err
 	}
@@ -67,7 +59,7 @@ func manageOutbox(ctx context.Context, args []string, out io.Writer) error {
 			return connectErr
 		}
 		defer b.Close()
-		status, err = submit(ctx, b, p, id)
+		status, err = submit(ctx, b, p, flags.id)
 	}
 	return errors.Join(err, json.NewEncoder(out).Encode(status))
 }

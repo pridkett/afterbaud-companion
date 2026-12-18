@@ -15,14 +15,14 @@ import (
 )
 
 func init() {
-	register("play", "companion play -game thepit -character NAME [-profile NAME] [-models FILE -call-micros N | -deterministic]  Run one bounded shift", playCommand)
+	register("play", "Fight one trainee in The PIT! within a turn and time limit", playCommand)
 }
 
-func playCommand(ctx context.Context, args []string) error {
-	var o shift.Options
+func playOptions(o *shift.Options) *options {
 	flags := flag.NewFlagSet("play", flag.ContinueOnError)
-	name := flags.String("profile", "default", "saved player profile")
-	path := flags.String("models", "", "model profiles JSON with planning route (defaults to COMPANION_MODELS)")
+	opts := &options{FlagSet: flags}
+	flags.StringVar(&opts.profile, "profile", "default", "Saved player profile `name`.")
+	flags.StringVar(&opts.models, "models", "", "Planning profiles JSON `file`. Overrides COMPANION_MODELS.")
 	flags.StringVar(&o.Game, "game", "", "enabled installation ID")
 	flags.StringVar(&o.Character, "character", "", "exact in-game name (board alias for a new fighter)")
 	flags.BoolVar(&o.Create, "create", false, "allow entry that registers a character")
@@ -30,28 +30,34 @@ func playCommand(ctx context.Context, args []string) error {
 	flags.BoolVar(&o.Heal, "heal", false, "allow paying for a full heal from pocket gold")
 	flags.BoolVar(&o.File, "file", false, "submit and verify this visit's checkout after closing")
 	flags.BoolVar(&o.Deterministic, "deterministic", false, "use the adapter's first legal choice without a model")
-	flags.Int64Var(&o.CallMicros, "call-micros", -1, "required maximum price per model request in millionths (0 for free)")
-	flags.Int64Var(&o.SpendMicros, "spend-micros", 0, "total model budget in millionths")
+	flags.Int64Var(&o.CallMicros, "call-micros", -1, "Set the maximum price per request in millionths. Required for model planning. Use 0 only for free inference.")
+	flags.Int64Var(&o.SpendMicros, "spend-micros", 0, "Total model budget in millionths. Defaults to zero.")
 	flags.IntVar(&o.Calls, "calls", 32, "maximum planning requests")
 	flags.IntVar(&o.Turns, "turns", 64, "maximum combat choices, including retreat")
 	flags.IntVar(&o.RetreatHP, "retreat-hp", 5, "retreat at or below this HP (counts as one loss)")
 	flags.DurationVar(&o.Duration, "duration", 3*time.Minute, "time limit for this job")
-	if err := parseFlags(flags, args); err != nil {
+	return opts
+}
+
+func playCommand(ctx context.Context, args []string) error {
+	var o shift.Options
+	flags := playOptions(&o)
+	if err := parseFlags(flags.FlagSet, args); err != nil {
 		return err
 	}
-	if o.Deterministic && *path != "" {
+	if o.Deterministic && flags.models != "" {
 		return errors.New("choose either -models or -deterministic")
 	}
 	if err := o.Validate(); err != nil {
 		return err
 	}
-	p, err := profile.Load(*name)
+	p, err := profile.Load(flags.profile)
 	if err != nil {
 		return err
 	}
 	var router *model.Router
 	if !o.Deterministic {
-		router, err = model.Load(*path)
+		router, err = model.Load(flags.models)
 		if err != nil {
 			return err
 		}

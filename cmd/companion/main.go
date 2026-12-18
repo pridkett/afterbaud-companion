@@ -6,10 +6,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/signal"
-	"slices"
+	"strings"
 	"syscall"
 
 	"afterbaud-companion/internal/deck"
@@ -18,34 +17,37 @@ import (
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := run(ctx, os.Args[1:]); err != nil && ctx.Err() == nil {
-		fmt.Fprintln(os.Stderr, err)
+	mode, args, err := globalOptions(os.Args[1:])
+	if err == nil {
+		err = dispatch(ctx, args, terminal(os.Stdout, mode))
+	}
+	if err != nil && ctx.Err() == nil {
+		diagnostic(terminal(os.Stderr, mode), args, err)
 		os.Exit(1)
 	}
 }
 
 type command struct {
-	usage string
-	run   func(context.Context, []string) error
+	summary string
+	run     func(context.Context, []string) error
 }
 
 var commands = map[string]command{}
 
-func register(name, usage string, run func(context.Context, []string) error) {
+func register(name, summary string, run func(context.Context, []string) error) {
 	if _, exists := commands[name]; exists {
 		panic("duplicate command: " + name)
 	}
-	commands[name] = command{usage, run}
+	commands[name] = command{summary, run}
 }
 
 func init() {
-	register("demo", "companion demo [-kitty]    Offline terminal study (default)", func(_ context.Context, args []string) error {
-		flags := flag.NewFlagSet("demo", flag.ContinueOnError)
-		graphics := flags.Bool("kitty", false, "use Kitty graphics for the banner")
-		if err := parseFlags(flags, args); err != nil {
+	register("demo", "Explore the offline dashboard and its keyboard controls", func(_ context.Context, args []string) error {
+		flags := optionsFor("demo")
+		if err := parseFlags(flags.FlagSet, args); err != nil {
 			return err
 		}
-		return deck.Run(*graphics)
+		return deck.Run(flags.kitty)
 	})
 }
 
@@ -53,8 +55,6 @@ func init() {
 func parseFlags(flags *flag.FlagSet, args []string) error {
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
-		flags.SetOutput(os.Stderr)
-		flags.PrintDefaults()
 		if errors.Is(err, flag.ErrHelp) {
 			return flag.ErrHelp
 		}
@@ -64,22 +64,81 @@ func parseFlags(flags *flag.FlagSet, args []string) error {
 }
 
 func run(ctx context.Context, args []string) error {
-	cmd := "demo"
-	if len(args) > 0 {
-		cmd, args = args[0], args[1:]
-	}
-	if c, ok := commands[cmd]; ok {
-		err := c.run(ctx, args)
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
+	mode, args, err := globalOptions(args)
+	if err != nil {
 		return err
 	}
-	for _, name := range slices.Sorted(maps.Keys(commands)) {
-		fmt.Println(commands[name].usage)
+	return dispatch(ctx, args, terminal(os.Stdout, mode))
+}
+
+func globalOptions(args []string) (string, []string, error) {
+	mode := "auto"
+	for len(args) > 0 {
+		switch {
+		case args[0] == "--no-color":
+			mode = "never"
+		case strings.HasPrefix(args[0], "--color="):
+			mode = strings.TrimPrefix(args[0], "--color=")
+		case args[0] == "--color":
+			if len(args) == 1 {
+				return "auto", nil, errors.New("choose --color=auto, always or never")
+			}
+			args = args[1:]
+			mode = args[0]
+		default:
+			return mode, args, nil
+		}
+		if mode != "auto" && mode != "never" && mode != "always" {
+			return "auto", nil, errors.New("choose --color=auto, always or never")
+		}
+		args = args[1:]
 	}
-	if cmd != "help" && cmd != "-h" && cmd != "--help" {
+	return mode, args, nil
+}
+
+func helpFlag(s string) bool { return s == "-h" || s == "--help" || s == "-help" }
+
+func dispatch(ctx context.Context, args []string, out display) error {
+	if len(args) == 0 {
+		args = []string{"demo"}
+	}
+	cmd, rest := args[0], args[1:]
+	if cmd == "help" || helpFlag(cmd) {
+		return out.help(strings.Join(rest, " "))
+	}
+	c, ok := commands[cmd]
+	if !ok {
 		return errors.New("unknown command")
 	}
-	return nil
+	topic, tail := commandTopic(cmd, rest)
+	if (len(tail) > 0 && helpFlag(tail[0])) || (len(rest) == 0 && cmd != "config" && len(children[cmd]) > 0) {
+		return out.help(topic)
+	}
+	err := c.run(context.WithValue(ctx, displayKey{}, out), rest)
+	if errors.Is(err, flag.ErrHelp) {
+		return out.help(topic)
+	}
+	return err
+}
+
+func commandTopic(cmd string, args []string) (string, []string) {
+	if len(args) > 0 {
+		name := cmd + " " + args[0]
+		if _, ok := pages[name]; ok {
+			return name, args[1:]
+		}
+	}
+	return cmd, args
+}
+
+func diagnostic(out display, args []string, err error) {
+	fmt.Fprintln(out, out.paint("1;31", "Error"), err)
+	topic := ""
+	if len(args) > 0 {
+		if _, ok := commands[args[0]]; ok {
+			name, _ := commandTopic(args[0], args[1:])
+			topic = " " + name
+		}
+	}
+	fmt.Fprintln(out, "Try", out.paint("36", "companion help"+topic))
 }

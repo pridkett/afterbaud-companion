@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 
@@ -11,10 +10,11 @@ import (
 )
 
 func init() {
-	register("config", "companion config [path|init [--force]]  Inspect defaults or create private TOML settings", configCommand)
+	register("config", "Find, create or inspect private TOML settings", configCommand)
 }
 
-func configCommand(_ context.Context, args []string) error {
+func configCommand(ctx context.Context, args []string) error {
+	out := output(ctx)
 	path, err := config.Path()
 	if err != nil {
 		return err
@@ -25,8 +25,8 @@ func configCommand(_ context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Println("Settings file:", path)
-		fmt.Println("Defaults before player and model profiles:")
+		fmt.Fprintln(out, out.paint("1;36", "Settings file:"), path)
+		fmt.Fprintln(out, out.paint("1;35", "Defaults before player and model profiles:"))
 		for _, field := range []struct {
 			name, env string
 			set       bool
@@ -43,20 +43,23 @@ func configCommand(_ context.Context, args []string) error {
 			} else if field.set {
 				source = "config file"
 			}
-			fmt.Printf("  %-12s %s\n", field.name, source)
+			style := "32"
+			if source == "unset" {
+				style = "33"
+			}
+			fmt.Fprintf(out, "  %-12s %s\n", field.name, out.paint(style, source))
 		}
 	case len(args) == 1 && args[0] == "path":
-		fmt.Println(path)
+		fmt.Fprintln(out, path)
 	case args[0] == "init":
-		flags := flag.NewFlagSet("config init", flag.ContinueOnError)
-		force := flags.Bool("force", false, "replace existing settings with a blank template")
-		if err := parseFlags(flags, args[1:]); err != nil {
+		flags := optionsFor("config init")
+		if err := parseFlags(flags.FlagSet, args[1:]); err != nil {
 			return err
 		}
-		if err := config.Init(path, *force); err != nil {
+		if err := config.Init(path, flags.force); err != nil {
 			return err
 		}
-		fmt.Println("Edit", path)
+		fmt.Fprintln(out, out.paint("1;32", "Edit"), path)
 	default:
 		return errors.New("use companion config, config path or config init [--force]")
 	}
