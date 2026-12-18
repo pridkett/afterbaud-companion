@@ -200,6 +200,9 @@ func (p *player) call(ctx context.Context, tool string, op policy.Operation, arg
 		}
 		return Frame{}, "journal unavailable"
 	}
+	if replay {
+		p.result.RecoveredInput = true
+	}
 	return f, ""
 }
 

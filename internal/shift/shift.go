@@ -30,6 +30,7 @@ type Board interface {
 }
 
 type Options struct {
+	daily                                     *dailyPlay
 	Trade                                     TradeOptions
 	Game, Character, Galaxy                   string
 	FoodPlanetCredits, HoldShip               int
@@ -131,6 +132,18 @@ type session struct {
 }
 
 func (s *session) choose(ctx context.Context, t model.Turn) (string, error) {
+	if d := s.opts.daily; d != nil {
+		if s.opts.Deterministic {
+			return d.pick(t), nil
+		}
+		t.Style, t.Guide = d.strategy(), d.guide
+		if t.Stats == nil {
+			t.Stats = make(map[string]int)
+		}
+		for k, v := range d.saved {
+			t.Stats["saved_"+k] = v
+		}
+	}
 	if s.opts.Deterministic {
 		return t.Options[0], nil
 	}
@@ -213,7 +226,13 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if _, err := refresh(ctx); err != nil {
 		return empty, err
 	}
-	history, err := b.CheckIn(ctx, o.Game)
+	var history link.History
+	if o.daily != nil {
+		history = o.daily.history
+		history.Day, err = b.BoardDay(ctx, o.Game)
+	} else {
+		history, err = b.CheckIn(ctx, o.Game)
+	}
 	if err != nil {
 		return empty, err
 	}
@@ -234,6 +253,14 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		return empty, err
 	}
 
+	if d := o.daily; d != nil {
+		d.prepare(previous.Dials)
+		if o.Propose != nil {
+			if err := o.Propose("Playing as " + d.strategy()); err != nil {
+				return empty, err
+			}
+		}
+	}
 	proposal := propose(history, previous.Issues)
 	if proposal != nil && o.Propose != nil {
 		if err := o.Propose(proposal.label() + " Observe once during normal play."); err != nil {
@@ -246,7 +273,12 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 			return empty, err
 		}
 	}
-	c := s.play(ctx, log, family)
+	var c console.Result
+	if o.daily != nil {
+		c = s.playDay(ctx, log, family)
+	} else {
+		c = s.play(ctx, log, family)
+	}
 	s.result.Console = c
 	if c.Reason != console.Completed || c.Pending || !c.Closed {
 		if family == "sre" && s.result.Status == "finished" {
@@ -277,16 +309,35 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	}
 	err = s.book.Record(notes)
 	checkoutErr := s.checkout(ctx, b, p, v)
-	if s.result.Status != "finished" {
+	if s.result.Status != "finished" && !(o.daily != nil && o.daily.cleanPause) {
 		err = errors.Join(err, errors.New("shift stopped before completion"))
 	}
 	return s.result, errors.Join(err, checkoutErr)
 }
 
+const (
+	recoveredInput = "input recovered"
+	stalledCounter = "counter did not decrease"
+)
+
 func (s *session) visit(history link.History) (report.Visit, error) {
 	r := &s.result
 	c := r.Console
 	v := report.Visit{Day: history.Day, Game: s.opts.Game, Status: r.Status, Turns: c.Turns, Harness: "Afterbaud Companion"}
+	if d := s.opts.daily; d != nil {
+		v.Objectives = &d.completed
+		if c.RecoveredInput {
+			c.Problems = append(c.Problems, recoveredInput)
+		}
+		switch {
+		case c.Turns != nil && *c.Turns == 0 && r.Status == "finished":
+			v.Stop = "Daily allowance exhausted."
+		case r.Status == "paused" && d.cleanPause:
+			v.Stop = "Reached a limit or no safe move remained."
+		case r.Status == "blocked" && len(c.Problems) == 0:
+			v.Stop = "No confirmed playable objective."
+		}
+	}
 	for _, reason := range c.Problems {
 		problem := report.Problem{Tool: "console_input", Action: "send input", Expected: "ready prompt", Observed: "unknown error"}
 		if !c.InputAttempted && c.Steps == 0 {
@@ -296,6 +347,10 @@ func (s *session) visit(history link.History) (report.Visit, error) {
 			problem.Tool, problem.Action, problem.Expected = "action", "submit action", "action receipt"
 		}
 		switch reason {
+		case recoveredInput:
+			problem = report.Problem{Tool: "console_input", Action: "send input", Expected: "ready prompt", Observed: "receipt after retry"}
+		case stalledCounter:
+			problem = report.Problem{Tool: "status", Action: "read state", Expected: "current state", Observed: "unchanged turn counter"}
 		case structured.Unsupported:
 			problem.Tool, problem.Action, problem.Expected, problem.Observed = "status", "read state", "current state", "schema mismatch"
 		case structured.Invalid:
@@ -345,6 +400,11 @@ func (s *session) checkout(ctx context.Context, b Board, p profile.Profile, v re
 	r.Report = "checkout saved for preview"
 	if mode == report.Preview {
 		return nil
+	}
+	if s.opts.daily != nil && ctx.Err() == context.DeadlineExceeded {
+		delivery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+		defer cancel()
+		ctx = delivery
 	}
 	status, err := outbox.Submit(ctx, b, p, r.ID)
 	if err != nil {

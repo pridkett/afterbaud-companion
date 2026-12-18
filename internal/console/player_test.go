@@ -152,7 +152,7 @@ func TestDroppedReplyAndMenuChange(t *testing.T) {
 		return Decision{Keys: "Q", Op: free, Turns: &n}
 	})
 	_, receipts := b.log.Status()
-	if result.Reason != Completed || !result.Closed || result.Pending || result.Steps != 2 || result.Turns == nil || *result.Turns != 1 || len(receipts) != 3 || len(b.calls) != 4 {
+	if !result.RecoveredInput || result.Reason != Completed || !result.Closed || result.Pending || result.Steps != 2 || result.Turns == nil || *result.Turns != 1 || len(receipts) != 3 || len(b.calls) != 4 {
 		t.Fatal(result, b.calls, receipts)
 	}
 }

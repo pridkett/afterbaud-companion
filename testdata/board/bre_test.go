@@ -80,7 +80,6 @@ func TestBREYear(t *testing.T) {
 				closes++
 			}
 			if strings.HasSuffix(name, "console_input") {
-				t.Log(in.Prompt, "=>", f.Prompt)
 				if in.Prompt == "realm_menu" && in.Keys == "4" && strings.Contains(f.Text, "Private news marker") {
 					news++
 				}
@@ -118,12 +117,8 @@ func TestBREYear(t *testing.T) {
 	}
 	f := newFixtureWithFilter(t, "bre-native", filter)
 	board = f
+	seedRealm(t, f)
 	dir := f.game.Directory
-	seed := exec.CommandContext(t.Context(), filepath.Join(os.Getenv("FIXTURE_BIN"), "seed"), "-test.run=^TestPrepareBREWorld$")
-	seed.Env = append(os.Environ(), "BRE_FIXTURE_WORLD="+dir, fmt.Sprintf("BRE_FIXTURE_ACCOUNT=%s:%d", f.boardID, f.player))
-	if out, err := seed.CombinedOutput(); err != nil {
-		t.Fatal(err, string(out))
-	}
 	f.playWithModel(t, "ansi", `
 wait Press Any Key
 keys enter
@@ -236,11 +231,43 @@ wait-exit
 		t.Fatal("year not finished")
 	}
 	mu.Lock()
-	defer mu.Unlock()
 	if purchases != 1 || replays != 1 || news != 2 || closes != 3 || f.reports.Load() != 1 {
-		t.Fatalf("purchases %d replays %d news %d closes %d reports %d", purchases, replays, news, closes, f.reports.Load())
+		t.Errorf("purchases %d replays %d news %d closes %d reports %d", purchases, replays, news, closes, f.reports.Load())
 	}
+	mu.Unlock()
 	if _, err := os.Stat(lock); !os.IsNotExist(err) {
 		t.Fatal("orphaned world lock")
+	}
+	out, err := f.companion(t, "", "play", "BRE", "--buy-region=false").CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("turns left 0")) || !bytes.Contains(out, []byte("checkout verified")) || f.reports.Load() != 2 {
+		t.Fatalf("daily play: %v %s", err, out)
+	}
+	out, err = f.companion(t, "", "play", "--all").CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("turns left 0")) || f.reports.Load() != 3 {
+		t.Fatalf("exhausted day: %v %s", err, out)
+	}
+}
+
+func seedRealm(t *testing.T, f *fixtureBoard) {
+	t.Helper()
+	dir := f.game.Directory
+	seed := exec.CommandContext(t.Context(), filepath.Join(os.Getenv("FIXTURE_BIN"), "seed"), "-test.run=^TestPrepareBREWorld$")
+	seed.Env = append(os.Environ(), "BRE_FIXTURE_WORLD="+dir, fmt.Sprintf("BRE_FIXTURE_ACCOUNT=%s:%d", f.boardID, f.player))
+	if out, err := seed.CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+}
+
+func TestBREYearDailyStyle(t *testing.T) {
+	f := newFixture(t, "bre-native")
+	seedRealm(t, f)
+	f.setup(t)
+	out, err := f.companion(t, "", "play", "BRE", "--style", "bold", "--turns", "1", "--file=false").CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("Bought one agricultural region")) || !bytes.Contains(out, []byte("turns left 7")) || f.reports.Load() != 0 {
+		t.Fatalf("bounded play: %v %s", err, out)
+	}
+	out, err = f.companion(t, "", "play", "BRE").CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("7 completed objectives")) || !bytes.Contains(out, []byte("checkout verified")) || f.reports.Load() != 1 {
+		t.Fatalf("default daily play: %v %s", err, out)
 	}
 }

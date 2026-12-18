@@ -32,6 +32,12 @@ type TradeOptions struct {
 
 func (o Options) validateTrade() error {
 	t := o.Trade
+	if o.daily != nil {
+		if t.Enabled || strings.TrimSpace(t.Ship) == "" {
+			return errors.New("daily trade survey requires an existing ship")
+		}
+		return nil
+	}
 	if !t.Enabled || t.To < 1 || t.SellAt < 0 || t.SellAt == t.To || strings.TrimSpace(t.Ship) == "" || o.Resume || o.Heal {
 		return errors.New("use -trade -ship NAME -to SECTOR and optionally -sell-at OTHER_SECTOR, without -resume or -heal")
 	}
@@ -259,6 +265,11 @@ func (r *route) decide(ctx context.Context, v structured.State) structured.Decis
 		r.used += max(0, r.before.Turns-p.Turns)
 	}
 	r.before = p
+	if r.opts.daily != nil && v.LastTool == "" && (p.Turns == 0 || !p.Scanner) {
+		r.opts.daily.stop = true
+		r.result.Status = "finished"
+		return r.stop("No turns or no holographic scanner for safe travel.")
+	}
 	switch v.LastTool {
 	case "":
 		if p.Port != nil {
@@ -272,6 +283,9 @@ func (r *route) decide(ctx context.Context, v structured.State) structured.Decis
 			return r.stop("Still landed.")
 		}
 	case "scan_sector":
+		if r.opts.daily != nil {
+			return r.explore(ctx, p, v.Last)
+		}
 		return r.inspect(p, v.Last)
 	case "plot_course":
 		return r.plot(p, v.Last)
@@ -308,6 +322,10 @@ func (r *route) decide(ctx context.Context, v structured.State) structured.Decis
 		r.result.Recap = r.history + balance
 		if p.Credits < r.Cash || p.Cargo[0] < r.Fuel || f.Stop != "arrived" || f.Destination != r.To || !slices.Equal(f.Visited, r.plan.Hops) || f.Spent != r.plan.Turns || p.Sector != r.To || a.Arrival.Sector != p.Sector || !a.Arrival.safe() {
 			return r.stop("Autopilot interrupted. Inspect the ship before flying again.")
+		}
+		if r.opts.daily != nil {
+			r.result.Status = "finished"
+			return r.stop("Surveyed a new sector.")
 		}
 	case "dock_at_port":
 		if p.Port == nil || p.Port.Commodity == nil || *p.Port.Commodity != r.Commodity || p.Port.Action != r.verb || p.Port.Max < r.Quantity {
@@ -382,7 +400,12 @@ func (r *route) plot(p manifest, raw json.RawMessage) structured.Decision {
 		return r.stop("Course unavailable.")
 	}
 	r.plan = plan
-	turns := plan.Turns + 1 // reserve docking before departure
+	turns := plan.Turns
+	if r.opts.daily == nil {
+		turns++
+	} else if len(plan.Hops) != 1 {
+		return r.stop("Not an adjacent sector.")
+	}
 	if p.Scanner {
 		turns++
 	}
@@ -396,7 +419,7 @@ func (r *route) plot(p manifest, raw json.RawMessage) structured.Decision {
 }
 
 func (r *route) fly(p manifest) structured.Decision {
-	if p.Sector != r.plan.Origin || min(p.Turns, r.opts.Turns-r.used) <= r.plan.Turns {
+	if p.Sector != r.plan.Origin || min(p.Turns, r.opts.Turns-r.used) < r.plan.Turns || r.opts.daily == nil && min(p.Turns, r.opts.Turns-r.used) == r.plan.Turns {
 		return r.stop("Flight budget changed.")
 	}
 	return r.action("autopilot", map[string]any{"sector": r.To}, r.plan.Turns)
@@ -447,4 +470,36 @@ func TradeWarsSupported(b interface {
 		}
 	}
 	return true
+}
+
+// Daily surveys never dock or order commodities. Use only unvisited
+// adjacent exits and require the normal fresh holographic danger check.
+func (r *route) explore(ctx context.Context, p manifest, raw json.RawMessage) structured.Decision {
+	d := r.opts.daily
+	var here sectorView
+	if json.Unmarshal(raw, &here) != nil || here.Sector != p.Sector || !here.safe() {
+		return r.stop("Local hazard or incomplete scan.")
+	}
+	d.sectors[p.Sector] = true
+	var exits []int
+	var labels []string
+	for _, sector := range here.Warps {
+		if sector <= 0 || d.sectors[sector] || slices.Contains(exits, sector) {
+			continue
+		}
+		exits = append(exits, sector)
+		labels = append(labels, fmt.Sprintf("Survey exit %d", len(exits)))
+	}
+	if len(exits) == 0 || min(p.Turns, r.run.TurnsLeft()) < 2 {
+		d.stop = true
+		r.result.Status = "finished"
+		return r.stop("No new adjacent route within budget.")
+	}
+	choice, err := r.choose(ctx, model.Turn{Game: r.opts.Game, Goal: "Survey a new adjacent sector after checking for danger.", Stats: map[string]int{"turns": p.Turns}, Options: labels})
+	i := slices.Index(labels, choice)
+	if err != nil || i < 0 {
+		return r.stop("No route selected.")
+	}
+	r.exits, r.To = exits, exits[i]
+	return r.action("plot_course", map[string]any{"sector": r.To}, 0)
 }

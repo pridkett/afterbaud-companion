@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"afterbaud-companion/internal/link"
@@ -15,13 +16,15 @@ import (
 )
 
 func init() {
-	register("play", "Play one game objective within turn and time limits", playCommand)
+	register("play", "Play daily turns and report findings, or run one game objective", playCommand)
 }
 
 func playOptions(o *shift.Options) *options {
 	flags := flag.NewFlagSet("play", flag.ContinueOnError)
 	opts := &options{FlagSet: flags}
 	opts.playerFlags()
+	flags.BoolVar(&opts.all, "all", false, "Playtest enabled games in order, using existing characters and filing each visit.")
+	flags.StringVar(&opts.style, "style", "persona", "Daily play uses notebook dials by default. Override with cautious, bold or merchant.")
 	flags.StringVar(&opts.models, "models", "", "Planning profiles JSON `file`. Overrides COMPANION_MODELS.")
 	flags.StringVar(&opts.game, "game", "", "Enabled installation `ID` from scan.")
 	flags.StringVar(&o.Character, "character", "", "exact in-game name (board alias for a new PIT! fighter)")
@@ -37,14 +40,14 @@ func playOptions(o *shift.Options) *options {
 	flags.IntVar(&o.FoodPlanetCredits, "food-planet-credits", 0, "allow one SRE food planet in saved phase 11 up to this many credits")
 	flags.BoolVar(&o.Create, "create", false, "allow entry that registers a character")
 	flags.BoolVar(&o.Resume, "resume", false, "continue a saved PIT! trainee fight or finish BRE spending without buying")
-	flags.BoolVar(&o.BuyRegion, "buy-region", false, "allow one agricultural region in native BRE for up to 5000 gold, keeping 1000 in reserve")
+	flags.BoolVar(&o.BuyRegion, "buy-region", false, "enabled by default in daily play. Allow one agricultural region per native BRE year for up to 5000 gold, keeping 1000 in reserve")
 	flags.BoolVar(&o.Heal, "heal", false, "allow paying for full healing in The PIT!")
-	flags.BoolVar(&o.File, "file", false, "submit and verify this visit's checkout after closing")
-	flags.BoolVar(&o.Deterministic, "deterministic", false, "use the adapter's first legal choice without a model")
+	flags.BoolVar(&o.File, "file", false, "submit and verify this visit's checkout after closing. Enabled by default in daily play")
+	flags.BoolVar(&o.Deterministic, "deterministic", false, "use local strategy in daily play or the first legal choice for a single objective")
 	flags.Int64Var(&o.CallMicros, "call-micros", -1, "Set the maximum price per request in millionths. Required for model planning. Use 0 only for free inference.")
 	flags.Int64Var(&o.SpendMicros, "spend-micros", 0, "Total model budget in millionths. Defaults to zero.")
 	flags.IntVar(&o.Calls, "calls", 32, "maximum planning requests")
-	flags.IntVar(&o.Turns, "turns", 64, "maximum game turns or combat choices including retreat")
+	flags.IntVar(&o.Turns, "turns", 64, "maximum game turns or combat choices including retreat. Daily play defaults to 480 per game")
 	flags.IntVar(&o.RetreatHP, "retreat-hp", 5, "attempt retreat at or below this HP (a loss in The PIT!)")
 	flags.DurationVar(&o.Duration, "duration", 3*time.Minute, "time limit for this job")
 	flags.BoolVar(&o.Trade.Enabled, "trade", false, "allow Trade Wars transit, scanning, docking and commodity trades")
@@ -63,8 +66,34 @@ func playOptions(o *shift.Options) *options {
 func playCommand(ctx context.Context, args []string) error {
 	var o shift.Options
 	flags := playOptions(&o)
+	name := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		name, args = args[0], args[1:]
+		if name == "" {
+			return errors.New("empty game name")
+		}
+	}
 	if err := flags.parse(ctx, args); err != nil {
 		return err
+	}
+	if name != "" || flags.all {
+		// Daily play has distinct defaults. Explicit false values still win.
+		file, buy, turns := true, true, 480
+		flags.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "turns":
+				turns = o.Turns
+			case "file":
+				file = o.File
+			case "buy-region":
+				buy = o.BuyRegion
+			}
+		})
+		o.File, o.BuyRegion, o.Turns = file, buy, turns
+		return playtest(ctx, flags, name, o)
+	}
+	if flags.style != "persona" {
+		return errors.New("--style requires play GAME or play --all")
 	}
 	p, err := flags.loadPlayer(ctx)
 	if err != nil {

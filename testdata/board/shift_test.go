@@ -362,8 +362,8 @@ func testShift(t *testing.T, scenario string) {
 // The executable and all its worker contracts are unchanged. Only the
 // authorized installation, tool namespace and player records are renamed.
 func TestAutonomousShiftRenamed(t *testing.T) {
-	f := newFixture(t, "summit")
-	f.setup(t)
+	f := newFixtureGames(t, []string{"summit", "thepit"}, nil)
+	f.setup(t, "thepit")
 	out, err := f.companion(t, "", "scan").CombinedOutput()
 	if err != nil || !bytes.Contains(out, []byte("summit  game_summit.  read,write  advice=board solo=thepit sharing=no reporting=yes")) || f.reports.Load() != 0 {
 		t.Fatalf("renamed worker discovery: %s", strings.ReplaceAll(string(out), f.token, "[redacted]"))
@@ -371,6 +371,14 @@ func TestAutonomousShiftRenamed(t *testing.T) {
 	out, err = f.companion(t, "", "play", "-game", "summit", "-character", "Traveller", "-create", "-deterministic", "-heal", "-file").CombinedOutput()
 	if err != nil || !bytes.Contains(out, []byte("checkout verified")) || f.reports.Load() != 1 || f.app.GamePresenceFor("summit", f.player).Self.Console {
 		t.Fatalf("renamed job: %s", strings.ReplaceAll(string(out), f.token, "[redacted]"))
+	}
+	out, err = f.companion(t, "", "play", "-game", "thepit", "-character", "Traveller", "-create", "-deterministic", "-heal").CombinedOutput()
+	if err != nil {
+		t.Fatalf("second world: %s", strings.ReplaceAll(string(out), f.token, "[redacted]"))
+	}
+	out, err = f.companion(t, "", "play", "--all", "--style", "bold").CombinedOutput()
+	if err != nil || bytes.Count(out, []byte("checkout verified")) != 2 || f.reports.Load() != 3 || f.app.GamePresenceFor("summit", f.player).Self.Console || f.app.GamePresenceFor("thepit", f.player).Self.Console {
+		t.Fatalf("multi-game play: %s", strings.ReplaceAll(string(out), f.token, "[redacted]"))
 	}
 }
 

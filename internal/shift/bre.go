@@ -97,6 +97,16 @@ func (y *year) decide(ctx context.Context, f console.Frame) console.Decision {
 		if f.Prompt != "realm_menu" {
 			return unknown
 		}
+		if d := y.opts.daily; d != nil {
+			if saved, ok := d.saved["turns_left"]; ok && d.completed == 0 && saved != v.Left {
+				y.result.Recap += "Saved turn count differs from live menu. "
+			}
+			if v.Left == 0 {
+				d.stop = true
+				y.result.Status = "finished"
+				return console.Decision{Stop: true, Turns: &v.Left}
+			}
+		}
 		if v.Left == 0 {
 			return y.stop("No turns left.")
 		}

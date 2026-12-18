@@ -12,6 +12,8 @@ import (
 // the parser's own flag names, descriptions and defaults.
 type options struct {
 	*flag.FlagSet
+	all                                                               bool
+	style                                                             string
 	profile, models, task, game, character, galaxy, out, dial, reason string
 	plan, at, zone                                                    string
 	url, keyRef, games, name, id, root, day                           string

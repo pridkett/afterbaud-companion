@@ -48,6 +48,12 @@ func newFixture(t *testing.T, game string, env ...string) *fixtureBoard {
 
 func newFixtureWithFilter(t *testing.T, game string, filter func(http.Handler) http.Handler, env ...string) *fixtureBoard {
 	t.Helper()
+	return newFixtureGames(t, []string{game}, filter, env...)
+}
+
+func newFixtureGames(t *testing.T, games []string, filter func(http.Handler) http.Handler, env ...string) *fixtureBoard {
+	t.Helper()
+	game := games[0]
 	ctx := t.Context()
 	db := memory.New()
 	u, err := db.CreateUser(ctx, "Traveller", "fixture")
@@ -73,6 +79,12 @@ func newFixtureWithFilter(t *testing.T, game string, filter func(http.Handler) h
 		Name: "Fixture", AuthVersion: u.AuthVersion,
 		Grants: store.DoorGrants{game: {Player: store.WriteAccess}}, Expires: time.Now().Add(time.Hour),
 	}
+	for _, id := range games[1:] {
+		if filepath.Base(id) != id {
+			t.Fatal("invalid installation")
+		}
+		key.Grants[id] = key.Grants[game]
+	}
 	if err := db.AddDoorCredential(ctx, store.ActorFor(u), key); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +92,15 @@ func newFixtureWithFilter(t *testing.T, game string, filter func(http.Handler) h
 		ID: game, Name: game, Command: []string{filepath.Join(bin, game)},
 		Directory: dir, World: dir, InlineContext: true, Encoding: "utf8", Capacity: 4, Access: "S10", MCP: true, Env: env,
 	}
-	app, err := bbs.New(db, bbs.Options{FileDirectory: filepath.Join(dir, "files"), Doors: []door.Definition{d}})
+	doors := []door.Definition{d}
+	for _, id := range games[1:] {
+		other := d
+		other.ID, other.Name, other.Command = id, id, []string{filepath.Join(bin, id)}
+		other.Directory = t.TempDir()
+		other.World = other.Directory
+		doors = append(doors, other)
+	}
+	app, err := bbs.New(db, bbs.Options{FileDirectory: filepath.Join(dir, "files"), Doors: doors})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,10 +172,10 @@ func (f *fixtureBoard) companion(t *testing.T, modelURL string, args ...string) 
 	return cmd
 }
 
-func (f *fixtureBoard) setup(t *testing.T) {
+func (f *fixtureBoard) setup(t *testing.T, more ...string) {
 	t.Helper()
 	// A worker can still be starting when the web broker accepts connections.
-	if out, err := f.companion(t, "", "init", "-headless", "-games", f.game.ID).CombinedOutput(); err != nil {
+	if out, err := f.companion(t, "", "init", "-headless", "-games", strings.Join(append([]string{f.game.ID}, more...), ",")).CombinedOutput(); err != nil {
 		t.Fatalf("setup failed: %s", strings.ReplaceAll(string(out), f.token, "[redacted]"))
 	}
 	deadline := time.Now().Add(8 * time.Second)

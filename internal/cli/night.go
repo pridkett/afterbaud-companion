@@ -42,12 +42,12 @@ func loadNight(ctx context.Context, flags *options) (night.Plan, error) {
 		}
 		nested := false
 		job.Visit(func(f *flag.Flag) {
-			if f.Name == "profile" || f.Name == "models" || f.Name == "headless" {
+			if f.Name == "profile" || f.Name == "models" || f.Name == "headless" || f.Name == "all" || f.Name == "style" {
 				nested = true
 			}
 		})
 		if nested {
-			return p, errors.New("set -profile, -models and -headless on night only")
+			return p, errors.New("use single-objective jobs and set -profile, -models and -headless on night only")
 		}
 		if job.game == "" {
 			if flags.profile == "" {

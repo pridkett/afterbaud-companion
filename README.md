@@ -20,7 +20,8 @@ starts listening for that game. Leave the dashboard open while playing.
 | `companion init` | Pair a board, pick games and optionally set up an LLM for hints. |
 | `companion scan` | Live, read-only discovery of authorized targets, prefixes, grants and selected tool families on Afterbaud. |
 | `companion model show`, `model compare`, `model check` | Inspect a route or compare fictional examples offline. Use `check` for one synthetic request. |
-| `companion play` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md), [Trade Wars](docs/TRADEWARS.md), [The Realms](docs/REALMS.md), [Kitty Planets](docs/PLANETS.md) or [headless Exultimate](docs/HEADLESS.md) with a turn budget, private notes and optional checkout delivery. |
+| `companion play BRE`, `companion play --all` | [Play daily turns](docs/PLAYTEST.md) with a persistent personality and report each visit to Afterbaud. |
+| `companion play --game ID --character NAME` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md), [Trade Wars](docs/TRADEWARS.md), [The Realms](docs/REALMS.md), [Kitty Planets](docs/PLANETS.md) or [headless Exultimate](docs/HEADLESS.md) with a turn budget, private notes and optional checkout delivery. |
 | `companion night` | [Preview and schedule game visits](docs/NIGHT.md), run once, pause, skip or review the latest board day. |
 | `companion skill [-game ID]` | Show the installed [game guide and eligible advice tools](docs/ADAPTERS.md#publishing-a-game-skill). |
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
@@ -215,7 +216,23 @@ solo support. `listen` and `skill` offer games with compatible tools.
 `scan`, `listen` and `skill` can use environment or TOML settings.
 These temporary connections cannot verify a previous identity.
 
-### Playing and reporting
+### Autonomous playtesting
+
+Use an existing character to play today's turns or visit all enabled games
+in profile order. Both commands spend real turns and file reports automatically.
+
+```sh
+afterbaud-companion play BRE
+afterbaud-companion play --all
+```
+
+Each character keeps a private personality. Try `--style cautious`, `bold` or
+`merchant` for one run. BRE can buy one agricultural region per year. Use
+`--buy-region=false` to skip purchases and `--file=false` to keep reports local.
+See [daily playtesting](docs/PLAYTEST.md) for game coverage, limits, model
+planning and how Afterbaud uses feedback.
+
+### Playing and reporting one objective
 
 To play one real [BRE economic year](docs/BRE.md) and report the result,
 replace Example with your existing realm name. If BRE is your only enabled
