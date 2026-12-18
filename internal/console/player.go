@@ -39,9 +39,12 @@ type Frame struct {
 type Options struct {
 	// Include Register for a potentially creating open. Without it, the
 	// installed game must support an atomic existing_only open.
-	Open     policy.Operation
-	MaxSteps int
-	Decide   func(context.Context, Frame) Decision
+	Open policy.Operation
+	// RegisterOnly requires a fresh seat that cannot enter an existing
+	// character. Permit a single printable registration line per field.
+	RegisterOnly bool
+	MaxSteps     int
+	Decide       func(context.Context, Frame) Decision
 }
 
 // Decision answers exactly one recognized prompt. Stop closes the session.
@@ -126,10 +129,13 @@ func (p *player) play(ctx context.Context, opts Options) string {
 		return Pending
 	}
 	existing := opts.Open.Action&policy.Register == 0
-	if !p.supported(existing) {
+	if existing && opts.RegisterOnly || !p.supported(existing, opts.RegisterOnly) {
 		return "unsupported console schema"
 	}
 	args := map[string]any{"new_only": true}
+	if opts.RegisterOnly {
+		args["register_only"] = true
+	}
 	if existing {
 		args["existing_only"] = true
 	}
@@ -164,7 +170,7 @@ func (p *player) play(ctx context.Context, opts Options) string {
 		if d.Stop && d.Keys == "" {
 			return Completed
 		}
-		if d.Stop || !validKeys(d.Keys) {
+		if d.Stop || !(validKeys(d.Keys) || opts.RegisterOnly && d.Op.Action&policy.Register != 0 && registrationLine.MatchString(d.Keys)) {
 			return Unexpected
 		}
 		if p.result.Steps >= opts.MaxSteps {
@@ -184,6 +190,8 @@ func (p *player) play(ctx context.Context, opts Options) string {
 	}
 	return problem
 }
+
+var registrationLine = regexp.MustCompile(`^[ -~]{1,30}\n$`)
 
 var quantity = regexp.MustCompile(`^[0-9]{1,10}(\r\n?|\n)$`)
 

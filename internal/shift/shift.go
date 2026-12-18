@@ -28,6 +28,7 @@ type Board interface {
 }
 
 type Options struct {
+	Trade                                     TradeOptions
 	Game, Character                           string
 	Create, Resume, Heal, File, Deterministic bool
 	Started                                   func(id string)
@@ -50,6 +51,13 @@ func register(id string, a adapter) {
 func (o Options) Validate() error {
 	if (games[o.Game] == nil && jobs[o.Game] == nil) || strings.TrimSpace(o.Character) == "" {
 		return errors.New("choose a supported -game and exact -character")
+	}
+	if o.Game == "tradewars-go" {
+		if err := o.validateTrade(); err != nil {
+			return err
+		}
+	} else if o.Trade.Enabled {
+		return errors.New("-trade requires -game tradewars-go")
 	}
 	if o.Create && o.Resume {
 		return errors.New("use -resume only for an existing fighter, without -create")
@@ -143,7 +151,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if o.Create {
 		allowed |= policy.Register
 	}
-	if o.Heal {
+	if o.Heal || o.Trade.Enabled {
 		allowed |= policy.Purchase
 	}
 	if !o.Deterministic {
@@ -188,7 +196,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 		}
 		s.result.Recap = strings.TrimSpace(s.result.Recap + " " + c.Reason)
 	}
-	if s.result.Status != "finished" {
+	if s.result.Status != "finished" && s.next == "" {
 		s.next = "Review the game and journal before authorizing another job."
 	}
 	notes := notebook.Update{Recap: s.result.Recap, Goals: s.next}

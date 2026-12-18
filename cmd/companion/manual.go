@@ -27,8 +27,8 @@ var children = map[string][]string{
 var pages = map[string]page{
 	"play": {
 		"-game ID -character NAME [options]",
-		"Play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags.",
-		[]string{"play -profile home -game thepit -character Traveller -deterministic"},
+		"Play one real trainee bout in The PIT! using thepit or thepit-go. Use the exact fighter name. Defeat can cost gold, retreat counts as a loss and remaining pocket gold is deposited when possible. For tradewars-go, authorize one route with -trade, -ship and -to. Add -sell-at for a second port. Choose -deterministic or supply a planning route and -call-micros. Creation, paid healing and report delivery each require separate flags.",
+		[]string{"play -profile home -game thepit -character Traveller -deterministic", "play -game tradewars-go -character Scout -ship Pioneer -trade -to 124 -turns 12 -deterministic"},
 	},
 	"demo": {
 		"[-kitty]",
