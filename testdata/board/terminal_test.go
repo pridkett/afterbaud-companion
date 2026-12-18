@@ -74,23 +74,24 @@ func TestPrivatePairingTerminal(t *testing.T) {
 			"EXULTIMATE_AGENT_ASSIST=1", "EXULTIMATE_AGENT_PLAY=1",
 			"EXULTIMATE_DATA="+os.Getenv("EXULTIMATE_DATA"))
 		// Own the world process so failures cannot leave a detached server.
-		world := exec.Command(f.game.Command[0], "world", "--socket", "bg.sock",
-			"--at", "1056,2144", "--no-opening", "--agent-assist", "--agent-play",
-			"--observe-socket", "assist.sock", "--agent-board", f.boardID, "--agent-world", f.game.ID)
-		world.Dir = f.game.Directory
-		world.Env = f.game.Env
-		startProcess(t, world)
-		for deadline := time.Now().Add(10 * time.Second); ; {
-			if _, err := os.Stat(filepath.Join(world.Dir, "bg.sock")); err == nil {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatal("world not ready")
-			}
-			time.Sleep(100 * time.Millisecond)
-		}
+		f.startWorld(t, "bg.sock", "--at", "1056,2144", "--no-opening", "--agent-assist", "--agent-play", "--observe-socket", "assist.sock")
 		f.play(t, "kitty", exScript, "play", "--world", "bg.sock")
 	})
+}
+
+func (f *fixtureBoard) startWorld(t *testing.T, socket string, opts ...string) {
+	t.Helper()
+	args := []string{"world", "--socket", socket, "--agent-board", f.boardID, "--agent-world", f.game.ID}
+	world := exec.Command(f.game.Command[0], append(args, opts...)...)
+	world.Dir, world.Env = f.game.Directory, f.game.Env
+	startProcess(t, world)
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
+		if _, err := os.Stat(filepath.Join(world.Dir, socket)); err == nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("world not ready")
 }
 
 func (f *fixtureBoard) play(t *testing.T, profile, script string, gameArgs ...string) {
@@ -104,23 +105,29 @@ func (f *fixtureBoard) play(t *testing.T, profile, script string, gameArgs ...st
 	}))
 	t.Cleanup(model.Close)
 	f.startHelper(t, "North", model.URL)
+	var asked time.Time
+	var req, in, out int64
 	f.observe = func(link *doorctx.CompanionLink) *doorctx.CompanionLink {
-		return f.meter(t, link, &answers)
+		return f.meter(t, link, func(start time.Time, q doorctx.CompanionRequest, r doorctx.CompanionResponse) {
+			if q.Op == "ask" {
+				asked = start
+				req, in, out = f.requests.Load(), f.inBytes.Load(), f.outBytes.Load()
+			}
+			if q.Op != "poll" || r.Answer == "" {
+				return
+			}
+			if r.Answer != "Try the gate." {
+				t.Error("unexpected answer")
+			}
+			if answers.Add(1) == 1 {
+				t.Logf("ask to delivery %s, %d MCP requests, %d bytes up / %d down",
+					time.Since(asked).Round(time.Millisecond), f.requests.Load()-req, f.inBytes.Load()-in, f.outBytes.Load()-out)
+			}
+		})
 	}
-	out := t.TempDir()
-	args := []string{"run", "--profile", profile, "--dir", f.game.Directory, "--out", out,
-		"--env", "RENEGADE_CONTEXT=" + f.launch(t, profile == "kitty")}
-	if profile == "kitty" {
-		args = append(args, "--cols", "100", "--rows", "30", "--cell", "10x20")
-	}
-	for _, v := range f.game.Env {
-		args = append(args, "--env", v)
-	}
-	args = append(args, "--", f.game.Command[0])
 	ctx, cancel := context.WithTimeout(t.Context(), 35*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "agentterm", append(args, gameArgs...)...)
-	cmd.Env = []string{"HOME=" + out, "XDG_CONFIG_HOME=" + out, "TMPDIR=" + os.TempDir()}
+	cmd := f.terminal(t, ctx, profile, gameArgs...)
 	cmd.Stdin = strings.NewReader(script)
 	if err := cmd.Run(); err != nil {
 		t.Errorf("AgentTerm: %v", err)
@@ -130,9 +137,26 @@ func (f *fixtureBoard) play(t *testing.T, profile, script string, gameArgs ...st
 	}
 }
 
-// Time from the game's ask through its first poll with an answer. Forward
+func (f *fixtureBoard) terminal(t *testing.T, ctx context.Context, profile string, gameArgs ...string) *exec.Cmd {
+	t.Helper()
+	out := t.TempDir()
+	args := []string{"run", "--profile", profile, "--dir", f.game.Directory, "--out", out,
+		"--env", "RENEGADE_CONTEXT=" + f.launch(t, profile == "kitty")}
+	if f.game.ID == "exultimate" {
+		args = append(args, "--cols", "100", "--rows", "30", "--cell", "10x20")
+	}
+	for _, v := range f.game.Env {
+		args = append(args, "--env", v)
+	}
+	args = append(args, "--", f.game.Command[0])
+	cmd := exec.CommandContext(ctx, "agentterm", append(args, gameArgs...)...)
+	cmd.Env = []string{"HOME=" + out, "XDG_CONFIG_HOME=" + out, "TMPDIR=" + os.TempDir()}
+	return cmd
+}
+
+// Timestamp requests at the private launch socket. Forward
 // the original JSON unchanged so unknown fields cannot evade board checks.
-func (f *fixtureBoard) meter(t *testing.T, link *doorctx.CompanionLink, answers *atomic.Int64) *doorctx.CompanionLink {
+func (f *fixtureBoard) meter(t *testing.T, link *doorctx.CompanionLink, report func(time.Time, doorctx.CompanionRequest, doorctx.CompanionResponse)) *doorctx.CompanionLink {
 	path := filepath.Join(t.TempDir(), "m")
 	l, err := net.Listen("unix", path)
 	if err != nil {
@@ -141,8 +165,6 @@ func (f *fixtureBoard) meter(t *testing.T, link *doorctx.CompanionLink, answers 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		var start time.Time
-		var req, in, out int64
 		forward := func(conn net.Conn) {
 			defer conn.Close()
 			conn.SetDeadline(time.Now().Add(3 * time.Second))
@@ -153,10 +175,7 @@ func (f *fixtureBoard) meter(t *testing.T, link *doorctx.CompanionLink, answers 
 				t.Error("invalid game request or leaked draft")
 				return
 			}
-			if q.Op == "ask" {
-				start = time.Now()
-				req, in, out = f.requests.Load(), f.inBytes.Load(), f.outBytes.Load()
-			}
+			start := time.Now()
 			b, err := net.DialTimeout("unix", link.Socket, time.Second)
 			if err != nil {
 				t.Error(err)
@@ -170,15 +189,7 @@ func (f *fixtureBoard) meter(t *testing.T, link *doorctx.CompanionLink, answers 
 				t.Error("bridge exchange failed")
 				return
 			}
-			if q.Op == "poll" && r.Answer != "" {
-				if r.Answer != "Try the gate." {
-					t.Error("unexpected answer")
-				}
-				if answers.Add(1) == 1 {
-					t.Logf("ask to delivery %s, %d MCP requests, %d bytes up / %d down",
-						time.Since(start).Round(time.Millisecond), f.requests.Load()-req, f.inBytes.Load()-in, f.outBytes.Load()-out)
-				}
-			}
+			report(start, q, r)
 		}
 		for {
 			conn, err := l.Accept()
