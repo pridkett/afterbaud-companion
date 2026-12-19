@@ -262,12 +262,22 @@ func TestBREYearDailyStyle(t *testing.T) {
 	f := newFixture(t, "bre-native")
 	seedRealm(t, f)
 	f.setup(t)
+	save := f.companion(t, "", "notebook", "persona", "--character", "Example", "--from", "-")
+	save.Stdin = strings.NewReader("priority = 'security'\nhabit = 'reserve'\nvoice = 'Count the grain twice.'\n[dials]\nrisk=2\n")
+	before, err := save.CombinedOutput()
+	if err != nil || !bytes.Contains(before, []byte("grain council")) {
+		t.Fatalf("save persona: %v %s", err, before)
+	}
 	out, err := f.companion(t, "", "play", "BRE", "--style", "bold", "--turns", "1", "--file=false").CombinedOutput()
 	if err != nil || !bytes.Contains(out, []byte("Bought one agricultural region")) || !bytes.Contains(out, []byte("turns left 7")) || f.reports.Load() != 0 {
 		t.Fatalf("bounded play: %v %s", err, out)
 	}
 	out, err = f.companion(t, "", "play", "BRE").CombinedOutput()
-	if err != nil || !bytes.Contains(out, []byte("7 completed objectives")) || !bytes.Contains(out, []byte("checkout verified")) || f.reports.Load() != 1 {
+	if err != nil || !bytes.Contains(out, []byte("Priority security")) || !bytes.Contains(out, []byte("7 completed objectives")) || !bytes.Contains(out, []byte("checkout verified")) || f.reports.Load() != 1 {
 		t.Fatalf("default daily play: %v %s", err, out)
+	}
+	after, err := f.companion(t, "", "notebook", "persona", "--character", "Example").CombinedOutput()
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("daily play or temporary style changed the character profile")
 	}
 }

@@ -226,7 +226,9 @@ afterbaud-companion play BRE
 afterbaud-companion play --all
 ```
 
-Each character keeps a private personality. Try `--style cautious`, `bold` or
+Each character keeps a private [personality and play strategy](docs/NOTEBOOK.md#create-a-character-profile).
+Use `companion notebook persona --game bre-native --character Example` to see
+the current profile or create one. Try `--style cautious`, `bold` or
 `merchant` for one run. BRE can buy one agricultural region per year. Use
 `--buy-region=false` to skip purchases and `--file=false` to keep reports local.
 See [daily playtesting](docs/PLAYTEST.md) for game coverage, limits, model

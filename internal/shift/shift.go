@@ -35,7 +35,7 @@ type Options struct {
 	Game, Character, Galaxy                   string
 	FoodPlanetCredits, HoldShip               int
 	Create, Resume, Heal, File, Deterministic bool
-	BuyRegion                                 bool
+	BuyRegion, SharePersona                   bool
 	Started                                   func(id string) error
 	Propose                                   func(string) error
 	BeforeAction                              func(context.Context) error
@@ -137,6 +137,9 @@ func (s *session) choose(ctx context.Context, t model.Turn) (string, error) {
 			return d.pick(t), nil
 		}
 		t.Style, t.Guide = d.strategy(), d.guide
+		if s.opts.SharePersona && d.style == "persona" {
+			t.Persona = d.character.Story()
+		}
 		if t.Stats == nil {
 			t.Stats = make(map[string]int)
 		}
@@ -254,7 +257,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	}
 
 	if d := o.daily; d != nil {
-		d.prepare(previous.Dials)
+		d.prepare(previous.Character)
 		if o.Propose != nil {
 			if err := o.Propose("Playing as " + d.strategy()); err != nil {
 				return empty, err

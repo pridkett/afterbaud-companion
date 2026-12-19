@@ -14,8 +14,8 @@ import (
 // Notes projects only the sections needed to resume. Keep private notes out
 // of reports, tool arguments and logs.
 type Notes struct {
-	Persona                                                    string
-	Dials                                                      map[string]int
+	Persona string
+	Character
 	State, Goals, Confirmed, Hunches, Mistakes, Issues, Recaps string
 }
 
@@ -98,8 +98,12 @@ func parse(doc, character string) (Notes, error) {
 	if len(dials) != len(dialNames) {
 		return Notes{}, errors.New("expected a Persona section with all five dial rows")
 	}
+	profile, err := characterFrom(persona, dials)
+	if err != nil {
+		return Notes{}, err
+	}
 	return Notes{
-		Persona: persona, Dials: dials,
+		Persona: persona, Character: profile,
 		State: section(doc, "Current state"), Goals: section(doc, "Next session"),
 		Confirmed: section(doc, "Confirmed"), Hunches: section(doc, "Hunches"),
 		Mistakes: section(doc, "Mistakes not to repeat"), Issues: section(doc, "Issues to report"),

@@ -42,7 +42,7 @@ func loadNight(ctx context.Context, flags *options) (night.Plan, error) {
 		}
 		nested := false
 		job.Visit(func(f *flag.Flag) {
-			if f.Name == "profile" || f.Name == "models" || f.Name == "headless" || f.Name == "all" || f.Name == "style" {
+			if f.Name == "profile" || f.Name == "models" || f.Name == "headless" || f.Name == "all" || f.Name == "style" || f.Name == "share-persona" {
 				nested = true
 			}
 		})
