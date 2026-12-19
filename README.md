@@ -86,7 +86,7 @@ Omit `-kitty` for ANSI. Press **1**, **2**, **3** or **Tab** to switch screens, 
 
 Create a player key in Afterbaud under **P → 5 → A**. Select only the games you want. Use a dedicated key with Player access to the selected game for tips. Keep board administration and inbox access off.
 
-### Set up a board and a hints model
+### Set up a board and a model for hints and daily play
 
 ```sh
 ./bin/companion init --profile home
@@ -105,7 +105,7 @@ Create a player key in Afterbaud under **P → 5 → A**. Select only the games 
    at the key prompt for a keyless server. Press Enter at the provider menu
    to skip this step or keep the current settings.
 
-Run `./bin/companion init --profile home` again to return to the model menu. The hints
+Run `./bin/companion init --profile home` again to return to the model menu. The
 model is shared across profiles. Choosing a provider replaces the model
 settings in `config.toml`, including any saved model key. Setup makes no
 inference requests. Use `./bin/companion model show` to inspect the settings or
@@ -226,7 +226,13 @@ afterbaud-companion play BRE
 afterbaud-companion play --all
 ```
 
-Each character keeps a private [personality and play strategy](docs/NOTEBOOK.md#create-a-character-profile).
+Both commands use the model saved during setup. It receives the game guide,
+legal choices and the current character's [personality and play strategy](docs/NOTEBOOK.md#create-a-character-profile).
+Model calls may incur charges. The default limit is 32 calls across the run
+with no currency cap. Use `--share-persona=false` to omit the story or
+`--deterministic` for local play. Local play is automatic without a model.
+Afterbaud reports exclude the personality and story.
+
 Use `companion notebook persona --game bre-native --character Example` to see
 the current profile or create one. Try `--style cautious`, `bold` or
 `merchant` for one run. BRE can buy one agricultural region per year. Use

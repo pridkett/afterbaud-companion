@@ -56,6 +56,9 @@ type Limits struct {
 	Turns, MinHealth, Calls int
 	Reserves                map[string]int
 	SpendMicros             int64
+	// AllowUnpricedInference caps inference by Calls alone. An unknown
+	// provider price is distinct from a known zero price.
+	AllowUnpricedInference bool
 }
 
 // Authority is a fresh verified snapshot for the exact target and task.
@@ -117,6 +120,9 @@ func New(task Task, local Actions, refresh Refresh) (*Run, error) {
 	if l.Duration <= 0 || l.Turns < 0 || l.MinHealth < 0 || l.Calls < 0 || l.SpendMicros < 0 || !validResources(l.Reserves) {
 		return nil, errors.New("need a positive duration and nonnegative task limits")
 	}
+	if l.AllowUnpricedInference && (l.SpendMicros != 0 || l.Calls == 0) {
+		return nil, errors.New("unpriced inference requires a call limit without a currency budget")
+	}
 	task.Allowed &= local
 	task.Limits.Reserves = maps.Clone(l.Reserves)
 	return &Run{task: task, refresh: refresh, deadline: time.Now().Add(l.Duration)}, nil
@@ -147,7 +153,10 @@ func (r *Run) Dispatch(ctx context.Context, op Operation, send func(context.Cont
 		return err
 	}
 	c := op.Cost
-	if !c.Known || c.Turns < 0 || c.Health < 0 || c.SpendMicros < 0 || !validResources(c.Resources) {
+	// Only the price of a single model call may be unknown. Gameplay,
+	// including purchases and paid scans, always requires a known cost.
+	unpriced := r.task.Limits.AllowUnpricedInference && op.Action == Infer && c.SpendMicros == 0 && c.Turns == 0 && c.Health == 0 && len(c.Resources) == 0
+	if (!c.Known && !unpriced) || c.Turns < 0 || c.Health < 0 || c.SpendMicros < 0 || !validResources(c.Resources) {
 		return ErrCost
 	}
 	need := op.Action

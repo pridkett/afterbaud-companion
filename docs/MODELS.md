@@ -1,8 +1,9 @@
 # Choose a model per task
 
-Save a JSON file such as `models.json` with your own server addresses
-and model IDs. The listener uses `hints`. The planning and summary adapters
-are available for checks and runtime callers. A check never acts on the board.
+The model saved by `companion init` handles hints and [daily play](PLAYTEST.md#model-planning).
+To use different models, save a JSON file such as `models.json` with your
+own server addresses and model IDs. The listener uses `hints` and daily play
+uses `planning`. A model check never acts on the board.
 
 ```json
 {
@@ -42,7 +43,7 @@ export COMPANION_MODELS="$PWD/models.json"
 
 Use `-models FILE` on any of those commands to override the file. With neither
 setting, the [TOML defaults](../README.md#configure-defaults-in-a-file) configure
-hints alone. `COMPANION_MODEL_URL`, `COMPANION_MODEL_API`, `COMPANION_MODEL`
+hints and planning. `COMPANION_MODEL_URL`, `COMPANION_MODEL_API`, `COMPANION_MODEL`
 and `COMPANION_MODEL_KEY` override `model.url`, `model.api`, `model.name`
 and `model.key` or `model.key_file`. The default timeout is 30 seconds,
 the context allowance is 65536 bytes and the output cap is 100 tokens.
@@ -163,7 +164,7 @@ Each request includes task instructions, model ID and token cap.
 | Task | Live data sent to the chosen endpoint |
 | --- | --- |
 | hints | Submitted question, public game title, visible panel, live counters, object names, verbs, relative coordinates, approved tool definitions and requested game readings or rules |
-| planning | Game, goal, numeric stats and adapter-supplied options |
+| planning | Game, goal, numeric stats and adapter-supplied options. Daily play adds the game guide, preferences and character story by default |
 | summaries | Game, outcome and counts of turns and actions |
 
 Names may identify players. Leave secrets out of questions, model IDs and
@@ -188,7 +189,8 @@ To use the TOML credential at the same endpoint, set `key_ref` to
   to 120 characters and summaries must fit in 240 UTF-8 bytes.
 - One run shares a call budget across tasks using the same named profile.
   Failed attempts, timeouts and discarded answers count. A restart resets
-  the counter. Default hints have no call cap. Set `listen -limit N` or a named profile budget to cap requests. Waiting costs
+  the counter. Daily play defaults to 32 calls across all games in the run.
+  Default hints have no call cap. Set `listen -limit N` or a named profile budget to cap requests. Waiting costs
   zero model calls.
 - Planning accepts only an index into the supplied list. Chat returns a
   decimal index. Native APIs must return one `choose_option` call with a

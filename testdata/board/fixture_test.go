@@ -167,7 +167,9 @@ func (f *fixtureBoard) companion(t *testing.T, modelURL string, args ...string) 
 	cmd.Env = []string{
 		"HOME=" + f.home, "XDG_CONFIG_HOME=" + f.home, "TMPDIR=" + os.TempDir(),
 		"AFTERBAUD_MCP_URL=" + f.origin + "/mcp", "AFTERBAUD_MCP_TOKEN=" + f.token,
-		"COMPANION_MODEL=fixture", "COMPANION_MODEL_URL=" + modelURL,
+	}
+	if modelURL != "" {
+		cmd.Env = append(cmd.Env, "COMPANION_MODEL=fixture", "COMPANION_MODEL_URL="+modelURL)
 	}
 	return cmd
 }

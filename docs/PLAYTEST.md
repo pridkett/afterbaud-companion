@@ -54,25 +54,29 @@ move, every style may do the same thing. All styles obey the same hard limits.
 
 ### Model planning
 
-The default runs locally with game-specific rules and selected numeric
-status fields. It costs no model calls. For a player that interprets the
-worker's written instructions at decision time, supply a
-[planning route](MODELS.md) and authorize the inference budget. For example,
-with a free local model, run
-
-```sh
-afterbaud-companion play BRE --models models.json --call-micros 0
-```
-
-For paid inference set a positive `--call-micros` upper bound per call and
-`--spend-micros` total. The route's own budget, `--calls` (default 32) and
-spend cap apply across the whole invocation. The model sees the guide, style,
-selected stats and available moves. To include the character's backstory,
-voice, goals and other story fields, review `notebook persona` and add
-`--share-persona` to a model-planned run using the default persona style.
-The planner can only choose a listed move.
+`play BRE` and `play --all` use the model you saved during `init`. The
+model sees the game guide, selected stats, legal moves and the current
+character's preferences and story. It plays in character by choosing one
+of the listed moves. Companion checks that the move is still allowed.
 An older worker without a skill uses the built-in game adapter. Inspect a
 published guide with `afterbaud-companion skill --game bre-native`.
+
+- Review the character with `notebook persona`. Use `--share-persona=false`
+  to keep the story local while sending structured preferences and dials.
+  A named style such as `--style merchant` replaces the persona for this run.
+- Use `--deterministic` to play with local rules and no model calls.
+  This is automatic when you haven't configured a model. If a configured
+  model fails, Companion reports the error.
+- To choose a different provider, set `--models models.json` or
+  `COMPANION_MODELS`. An explicit [model file](MODELS.md) must assign
+  a `planning` model. Inspect your settings with `model show --task planning`.
+
+**Model calls may cost money.** The default is up to 32 requests across the
+entire invocation, including all games in `--all`, with no currency cap.
+Use `--calls N` to change the limit. A named model's own budget also applies.
+To limit spending, supply an upper bound per call with `--call-micros` and
+a total with `--spend-micros`, both in millionths of your currency. Companion
+uses your estimates. Use `--call-micros 0` only for a free model.
 
 ## What one visit can do
 

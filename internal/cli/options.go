@@ -12,7 +12,7 @@ import (
 // the parser's own flag names, descriptions and defaults.
 type options struct {
 	*flag.FlagSet
-	all                                                               bool
+	all, sharePersona                                                 bool
 	style, from                                                       string
 	profile, models, task, game, character, galaxy, out, dial, reason string
 	plan, at, zone                                                    string
@@ -34,7 +34,7 @@ func optionsFor(topic string) *options {
 		o.playerFlags()
 	}
 	if cmd == "listen" || cmd == "run" || cmd == "model" {
-		o.StringVar(&o.models, "models", "", "Model profiles JSON `file`. Overrides COMPANION_MODELS and the single hints model.")
+		o.StringVar(&o.models, "models", "", "Model profiles JSON `file`. Overrides COMPANION_MODELS and the setup model.")
 	}
 	switch cmd {
 	case "feedback":

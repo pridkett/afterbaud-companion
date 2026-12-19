@@ -111,9 +111,10 @@ clear. A story alone cannot enforce a spending limit or authorize an action.
 | `habit = "none"` | Apply only priorities and dials. |
 
 With [model planning](PLAYTEST.md#model-planning), the planner receives the
-structured choices and dials. Add `--share-persona` to also send the eight
-story fields for this invocation. Review the profile before sharing, especially
-with a hosted model. For `--all` this applies to every character visited.
+structured choices, dials and eight active story fields by default. Review
+the profile with `notebook persona`, especially with a hosted model. Use
+`--share-persona=false` to omit the story or `--deterministic` to skip the
+model entirely. For `--all` this applies to every character visited.
 Other notebook sections and change history stay local. No persona fields
 are included in Afterbaud checkouts.
 

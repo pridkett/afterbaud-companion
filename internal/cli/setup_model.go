@@ -13,7 +13,7 @@ import (
 )
 
 func (ui setupUI) setupModel(ctx context.Context, player profile.Profile) error {
-	ui.heading("4 / 4   LLM for game hints")
+	ui.heading("4 / 4   LLM for game hints and daily play")
 	if os.Getenv("COMPANION_MODELS") != "" {
 		ui.line("", "Using the model profiles in COMPANION_MODELS. Unset it to configure a single model here.", 2, false)
 		ui.line("", companionCommand()+" model show", 2, true)
@@ -24,6 +24,7 @@ func (ui setupUI) setupModel(ctx context.Context, player profile.Profile) error 
 		return err
 	}
 	ui.line("", "All player profiles share this model. Setup sends no requests to it.", 2, false)
+	ui.line("", "Daily play sends the character story and selected game stats to this model by default. Calls may cost money. Use --deterministic for local play.", 2, false)
 	for _, env := range []string{"COMPANION_MODEL_URL", "COMPANION_MODEL_API", "COMPANION_MODEL"} {
 		if os.Getenv(env) != "" {
 			ui.line("", env+" overrides the saved setting until you unset it.", 2, false)
@@ -47,7 +48,7 @@ func (ui setupUI) setupModel(ctx context.Context, player profile.Profile) error 
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(ui, ui.paint("1;32", "Saved hints model"), choice.Model, "in", path)
+	fmt.Fprintln(ui, ui.paint("1;32", "Saved model for hints and daily play"), choice.Model, "in", path)
 	ui.line("", "Test with one fictional question (may incur a charge)", 2, false)
 	ui.line("", companionCommand()+" model check", 2, true)
 	return nil

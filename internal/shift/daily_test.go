@@ -66,7 +66,7 @@ func checkDailyPlanner(t *testing.T, style, expected string, share bool) {
 	t.Helper()
 	b, p, o := seed(t)
 	o.Heal, o.Deterministic, o.Calls = false, false, 1
-	o.SharePersona = share
+	o.OmitPersona = !share
 	book, err := notebook.Open(p, o.Game, o.Character)
 	if err != nil {
 		t.Fatal(err)

@@ -34,6 +34,45 @@ func dailyGames(games []string, name string, all bool) ([]string, error) {
 	return []string{id}, nil
 }
 
+// Only an entirely unconfigured model may default to local play. Never
+// substitute a different strategy or provider for a broken configuration.
+func dailyPlanner(flags *options, opts *shift.Options) (*model.Router, error) {
+	opts.OmitPersona = !flags.sharePersona
+	if opts.Deterministic {
+		if flags.models != "" {
+			return nil, errors.New("choose either --models or --deterministic")
+		}
+		return nil, nil
+	}
+	var priced, spend bool
+	flags.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "call-micros":
+			priced = true
+		case "spend-micros":
+			spend = true
+		}
+	})
+	if spend && !priced || priced && (opts.CallMicros < 0 || opts.CallMicros > opts.SpendMicros) {
+		return nil, errors.New("set a nonnegative --call-micros and sufficient --spend-micros, or omit both to limit calls only")
+	}
+	router, err := model.Load(flags.models)
+	if errors.Is(err, model.ErrNoModel) && !priced {
+		opts.Deterministic = true
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if _, err = router.Describe(model.Planning); err != nil {
+		return nil, err
+	}
+	if opts.Calls == 0 {
+		return nil, errors.New("set a positive --calls limit or use --deterministic")
+	}
+	return router, nil
+}
+
 func playtest(ctx context.Context, flags *options, name string, opts shift.Options) error {
 	if flags.all && name != "" || flags.game != "" {
 		return errors.New("choose one positional game or --all, without --game")
@@ -65,28 +104,9 @@ func playtest(ctx context.Context, flags *options, name string, opts shift.Optio
 	if err != nil {
 		return err
 	}
-	// Local strategies require neither an inference service nor permission
-	// to spend money. A planning route still needs explicit cost bounds.
-	if flags.models == "" && opts.CallMicros < 0 {
-		opts.Deterministic = true
-	}
-	if opts.SharePersona && (opts.Deterministic || flags.style != "persona") {
-		return errors.New("--share-persona requires model planning with the saved persona")
-	}
-	var router *model.Router
-	if !opts.Deterministic {
-		if opts.Calls == 0 || opts.CallMicros < 0 || opts.CallMicros > opts.SpendMicros {
-			return errors.New("authorize planning with --call-micros and a sufficient --spend-micros budget")
-		}
-		router, err = model.Load(flags.models)
-		if err != nil {
-			return err
-		}
-		if _, err = router.Describe(model.Planning); err != nil {
-			return err
-		}
-	} else if flags.models != "" {
-		return errors.New("choose either --models or --deterministic")
+	router, err := dailyPlanner(flags, &opts)
+	if err != nil {
+		return err
 	}
 	b, err := link.ConnectProfile(ctx, p)
 	if err != nil {
@@ -119,7 +139,7 @@ func playtest(ctx context.Context, flags *options, name string, opts shift.Optio
 			fmt.Fprintln(out, r)
 		}
 		opts.Calls -= r.Calls
-		if !opts.Deterministic {
+		if opts.CallMicros > 0 {
 			opts.SpendMicros -= int64(r.Calls) * opts.CallMicros
 		}
 		if e != nil {

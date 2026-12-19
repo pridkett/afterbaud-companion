@@ -106,7 +106,7 @@ func TestNoFallback(t *testing.T) {
 	t.Setenv("COMPANION_MODELS", "")
 	t.Setenv("COMPANION_MODEL_KEY", "")
 	r, err := Load("")
-	if err != nil || r.Remaining(Hints) != -1 || r.Check(t.Context(), Planning) == nil {
+	if err != nil || r.Remaining(Hints) != -1 || r.routes[Planning] != r.routes[Hints] || r.routes[Summaries] != nil {
 		t.Fatal("wrong legacy routes")
 	}
 	if _, err := Load(filepath.Join(t.TempDir(), "missing")); err == nil {
