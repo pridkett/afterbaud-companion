@@ -233,8 +233,8 @@ func (d display) help(topic string) error {
 			first = false
 		}
 		arg, desc := flag.UnquoteUsage(f)
-		if f.DefValue == "default" {
-			desc += " (default profile)"
+		if f.Name == "game" {
+			desc += " Selects a sole choice or prompts in a terminal."
 		} else if f.DefValue != "" && f.DefValue != "-1" && f.DefValue != "0" && f.DefValue != "false" {
 			desc += " (default " + f.DefValue + ")"
 		}

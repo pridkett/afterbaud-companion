@@ -51,6 +51,9 @@ func TestHintToolAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
+	if ids := b.SkillGames(); len(ids) != 1 || ids[0] != "new-planet" {
+		t.Fatal("unexpected skill choices", ids)
+	}
 	legacy, err := b.Skill(t.Context(), "other")
 	if err != nil || legacy.Title != "" || len(legacy.Tools) != 0 {
 		t.Fatal("legacy worker gained tools", err)

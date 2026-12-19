@@ -54,11 +54,12 @@ func TestHomeTerminal(t *testing.T) {
 	t.Setenv("COMPANION_MODEL_URL", model.URL)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	exercise := func(script string) {
+	exercise := func(script string, args ...string) {
 		t.Helper()
 		cmd := exec.CommandContext(ctx, "agentterm", "run", "--profile", "ansi", "--dir", root, "--out", root, "--env", "HOME="+root, "--env", "XDG_CONFIG_HOME="+root,
 			"--env", "AFTERBAUD_MCP_TOKEN=first-key", "--env", "AFTERBAUD_MCP_URL="+board.url,
 			"--env", "COMPANION_MODEL=local-hints", "--env", "COMPANION_MODEL_URL="+model.URL, "--", bin)
+		cmd.Args = append(cmd.Args, args...)
 		cmd.Stdin = strings.NewReader(script)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v: %s", err, out)
@@ -135,9 +136,25 @@ wait-exit
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.Games = []string{"exultimate", "pit"}
 	if err := profile.Create("default", p); err != nil {
 		t.Fatal(err)
 	}
+	exercise(`wait CHOOSE A PROFILE
+expect home
+type default
+keys enter
+wait CHOOSE A GAME
+expect exultimate
+expect pit
+type 3
+keys enter
+wait Choose one of the listed options
+type 2
+keys enter
+wait No pending action.
+wait-exit
+`, "journal", "--character", "Fir")
 	ready := make(chan bool, 1)
 	done := make(chan error, 1)
 	go func() {

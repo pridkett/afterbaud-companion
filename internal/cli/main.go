@@ -72,7 +72,14 @@ func parseFlags(flags *flag.FlagSet, args []string) error {
 		}
 		return errors.New("invalid arguments")
 	}
-	return nil
+	// An empty override from a script must never silently select a target.
+	var invalid error
+	flags.Visit(func(f *flag.Flag) {
+		if (f.Name == "profile" || f.Name == "game") && strings.TrimSpace(f.Value.String()) == "" {
+			invalid = fmt.Errorf("--%s needs a value", f.Name)
+		}
+	})
+	return invalid
 }
 
 func run(ctx context.Context, args []string) error {

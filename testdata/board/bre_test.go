@@ -185,7 +185,7 @@ wait-exit
 		}
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"You have 100000 GM on hand and 0 GM in the bank."}}]}`)
 	}, "--dir", dir, "--ansi=yes")
-	printed, err := f.companion(t, "", "skill", "-profile", "default", "-game", f.game.ID).CombinedOutput()
+	printed, err := f.companion(t, "", "skill", "--headless").CombinedOutput()
 	if err != nil || !bytes.Contains(printed, []byte("Barren Realms Elite")) || !bytes.Contains(printed, []byte("get_realm_balances")) || bytes.Contains(printed, []byte("100000")) || bytes.Contains(printed, []byte(f.token)) {
 		t.Errorf("skill inspection failed or returned private state: %v", err)
 	}
@@ -196,7 +196,7 @@ wait-exit
 	mu.Unlock()
 	run := func(fail bool, opts ...string) string {
 		t.Helper()
-		args := append([]string{"play", "-game", "bre-native", "-character", "Example", "-deterministic", "-turns", "1"}, opts...)
+		args := append([]string{"play", "--headless", "-character", "Example", "-deterministic", "-turns", "1"}, opts...)
 		out, err := f.companion(t, "", args...).CombinedOutput()
 		if (err != nil) != fail {
 			t.Fatalf("unexpected exit %v %s", err, out)

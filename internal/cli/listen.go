@@ -15,7 +15,7 @@ func init() {
 
 func listenCommand(ctx context.Context, args []string) error {
 	flags := optionsFor("listen")
-	if err := parseFlags(flags.FlagSet, args); err != nil {
+	if err := flags.parse(ctx, args); err != nil {
 		return err
 	}
 	if flags.limit < 0 {
@@ -41,5 +41,11 @@ func listenCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	defer b.Close()
+	if flags.game == "" {
+		flags.game, err = flags.choose(ctx, "game", b.ListenGames())
+		if err != nil {
+			return err
+		}
+	}
 	return b.Listen(ctx, flags.game, r, flags.limit, func(m string) { fmt.Fprintln(out, out.paint("32", m)) })
 }

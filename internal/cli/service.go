@@ -23,7 +23,7 @@ func init() {
 	} {
 		register(verb, summary, func(ctx context.Context, args []string) error {
 			flags := optionsFor(verb)
-			if err := parseFlags(flags.FlagSet, args); err != nil {
+			if err := flags.parse(ctx, args); err != nil {
 				return err
 			}
 			state, err := service.Control(ctx, flags.profile, verb)
@@ -46,7 +46,7 @@ func init() {
 
 func runCommand(ctx context.Context, args []string) error {
 	flags := optionsFor("run")
-	if err := parseFlags(flags.FlagSet, args); err != nil {
+	if err := flags.parse(ctx, args); err != nil {
 		return err
 	}
 	if strings.TrimSpace(flags.name) == "" || len(flags.name) > 48 || strings.IndexFunc(flags.name, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {

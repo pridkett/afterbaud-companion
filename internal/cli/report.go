@@ -14,17 +14,17 @@ import (
 )
 
 func init() {
-	register("report", "Preview or approve a private checkout offline", func(_ context.Context, args []string) error {
-		return manageReport(args, os.Stdin, os.Stdout)
+	register("report", "Preview or approve a private checkout offline", func(ctx context.Context, args []string) error {
+		return manageReport(ctx, args, os.Stdin, os.Stdout)
 	})
 }
 
-func manageReport(args []string, in io.Reader, out io.Writer) error {
+func manageReport(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 || (args[0] != "preview" && args[0] != "show" && args[0] != "file") {
 		return errors.New("choose report preview, show or file")
 	}
 	flags := optionsFor("report " + args[0])
-	if err := parseFlags(flags.FlagSet, args[1:]); err != nil {
+	if err := flags.parse(ctx, args[1:]); err != nil {
 		return err
 	}
 	p, err := profile.Load(flags.profile)

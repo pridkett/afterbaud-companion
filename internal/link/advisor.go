@@ -48,6 +48,17 @@ func (b *Board) advisor(game string) (string, error) {
 	return family, nil
 }
 
+// ListenGames checks discovery metadata without opening a game.
+func (b *Board) ListenGames() []string {
+	var ids []string
+	for _, g := range b.games {
+		if _, err := b.advisor(g.ID); err == nil {
+			ids = append(ids, g.ID)
+		}
+	}
+	return ids
+}
+
 // Listen is a foreground, advice-only loop. Wait results can be deltas.
 // Fetch the full visible page before inference and recheck before posting.
 // A missing seat or ambiguous receipt stops the run, with no automatic replay.

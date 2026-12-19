@@ -27,11 +27,9 @@ func optionsFor(topic string) *options {
 	cmd, action, _ := strings.Cut(topic, " ")
 	switch cmd {
 	case "init":
-		o.StringVar(&o.profile, "profile", "default", "Choose a profile `name`. For a paired profile, go directly to LLM setup.")
-	case "scan", "listen", "skill":
-		o.StringVar(&o.profile, "profile", "", "Use profile `name`. Without it, try the default profile, then board settings.")
-	case "dashboard", "night", "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
-		o.StringVar(&o.profile, "profile", "default", "Saved player profile `name`.")
+		o.StringVar(&o.profile, "profile", "", "Choose a profile `name`. First setup creates default. For a paired profile, go directly to LLM setup.")
+	case "scan", "listen", "skill", "dashboard", "night", "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
+		o.playerFlags()
 	}
 	if cmd == "listen" || cmd == "run" || cmd == "model" {
 		o.StringVar(&o.models, "models", "", "Model profiles JSON `file`. Overrides COMPANION_MODELS and the single hints model.")
@@ -78,15 +76,15 @@ func optionsFor(topic string) *options {
 		}
 		o.StringVar(&o.task, "task", "hints", "Choose a `task` from hints, planning or summaries.")
 	case "skill":
-		o.StringVar(&o.game, "game", "", "Installation ID from scan. Required.")
+		o.StringVar(&o.game, "game", "", "Installation `ID` with a game guide.")
 	case "listen":
-		o.StringVar(&o.game, "game", "exultimate", "Installation `ID` with listen support from scan.")
+		o.StringVar(&o.game, "game", "", "Installation `ID` with listen support from scan.")
 		o.IntVar(&o.limit, "limit", 0, "Cap model calls at `N` for this launch. A smaller profile budget still applies.")
 	case "run":
 		o.StringVar(&o.name, "name", "Companion", "Helper `name` shown in the game, 1 to 48 printable bytes.")
 	case "report", "outbox":
 		if action == "day" {
-			o.StringVar(&o.game, "game", "", "Enabled installation `ID`. Required.")
+			o.StringVar(&o.game, "game", "", "Enabled installation `ID`.")
 		} else if cmd == "report" || action != "" {
 			o.StringVar(&o.id, "id", "", "Local visit `ID`. Use the same ID for every step.")
 		}
@@ -94,7 +92,7 @@ func optionsFor(topic string) *options {
 			o.IntVar(&o.remaining, "remaining", report.DailyLimit, "Preview up to `N` parts within today's quota. Approval covers the whole visit.")
 		}
 	case "notebook", "journal":
-		o.StringVar(&o.game, "game", "", "Enabled installation `ID` from scan. Required.")
+		o.StringVar(&o.game, "game", "", "Enabled installation `ID` from scan.")
 		o.StringVar(&o.galaxy, "galaxy", "", "Exact galaxy for SRE visits.")
 		o.StringVar(&o.character, "character", "", "Exact in-game `name`. Required.")
 		switch action {

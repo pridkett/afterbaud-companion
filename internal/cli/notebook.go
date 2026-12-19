@@ -9,13 +9,12 @@ import (
 	"slices"
 
 	"afterbaud-companion/internal/notebook"
-	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/shift"
 )
 
 func init() {
 	register("notebook", "Prepare, import, edit or export a character notebook", func(ctx context.Context, args []string) error {
-		err := manageNotebook(args, os.Stdin)
+		err := manageNotebook(ctx, args, os.Stdin)
 		out := output(ctx)
 		if err == nil && out.interactive {
 			fmt.Fprintln(out, out.paint("1;32", map[string]string{
@@ -26,15 +25,15 @@ func init() {
 	})
 }
 
-func manageNotebook(args []string, in io.Reader) error {
+func manageNotebook(ctx context.Context, args []string, in io.Reader) error {
 	if len(args) == 0 || !slices.Contains(children["notebook"], args[0]) {
 		return errors.New("choose notebook prepare, import, export or dial")
 	}
 	flags := optionsFor("notebook " + args[0])
-	if err := parseFlags(flags.FlagSet, args[1:]); err != nil {
+	if err := flags.parse(ctx, args[1:]); err != nil {
 		return err
 	}
-	p, err := profile.Load(flags.profile)
+	p, err := flags.loadPlayer(ctx)
 	if err != nil {
 		return err
 	}

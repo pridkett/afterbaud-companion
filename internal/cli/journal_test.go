@@ -22,7 +22,7 @@ func TestJournalOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out strings.Builder
-	if err := showJournal([]string{"-game", "other", "-character", "Pine"}, &out); err == nil {
+	if err := showJournal(t.Context(), []string{"-game", "other", "-character", "Pine"}, &out); err == nil {
 		t.Fatal("accepted disabled game")
 	}
 	j, err := journal.Open(policy.Target{Board: "north", Account: "one", Game: "pit", Character: "Pine"})
@@ -37,7 +37,7 @@ func TestJournalOffline(t *testing.T) {
 	if err := j.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := showJournal(args, &out); err != nil {
+	if err := showJournal(t.Context(), args, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "Review required") || strings.Contains(out.String(), "private-seat") || strings.Contains(out.String(), "xyz") {

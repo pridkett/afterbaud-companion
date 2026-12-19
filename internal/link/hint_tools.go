@@ -32,6 +32,17 @@ func (b *Board) skillRead(game, suffix string) string {
 	return name
 }
 
+// SkillGames checks the advertised tools without fetching any guides.
+func (b *Board) SkillGames() []string {
+	var ids []string
+	for _, g := range b.games {
+		if b.hasRight(g.ID, "read") && b.skillRead(g.ID, skillTool) != "" {
+			ids = append(ids, g.ID)
+		}
+	}
+	return ids
+}
+
 // Skill discovers game-authored advice on demand, never during scan or idle
 // polls. Bind every callable to the actual authenticated installation.
 func (b *Board) Skill(ctx context.Context, game string) (model.Skill, error) {

@@ -157,7 +157,7 @@ func TestBoardProfiles(t *testing.T) {
 	}
 	for key, want := range map[string]error{"changed-key": link.ErrIdentity, "admin-key": link.ErrOperator, "operator-key": link.ErrOperator} {
 		t.Setenv("AFTERBAUD_MCP_TOKEN", key)
-		if err := run(ctx, []string{"scan"}); !errors.Is(err, want) {
+		if err := run(ctx, []string{"scan", "--profile", "default"}); !errors.Is(err, want) {
 			t.Errorf("expected %v, got %v", want, err)
 		}
 	}
