@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"math"
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/shift"
@@ -50,6 +52,9 @@ func TestDailyPlannerDefaults(t *testing.T) {
 		if err := flags.Parse(args); err != nil {
 			t.Fatal(err)
 		}
+		if err := dailyDefaults(flags, &o); err != nil {
+			return o, false, err
+		}
 		router, err := dailyPlanner(flags, &o)
 		return o, router != nil, err
 	}
@@ -64,13 +69,16 @@ func TestDailyPlannerDefaults(t *testing.T) {
 		t.Fatal("explicit local play should skip model configuration", err)
 	}
 	t.Setenv("COMPANION_MODEL_URL", "http://localhost:8081")
-	if o, routed, err := plan("--all"); err != nil || !routed || o.Deterministic || o.OmitPersona || o.Calls != 32 || o.CallMicros != -1 {
-		t.Fatal("expected in-character planning with a call limit", err)
+	if o, routed, err := plan("--all"); err != nil || !routed || o.Deterministic || o.OmitPersona || o.Calls != math.MaxInt || o.Turns != math.MaxInt || o.Duration != 0 || o.CallMicros != -1 {
+		t.Fatal("expected in-character planning through daily exhaustion", err)
+	}
+	if o, routed, err := plan("--all", "--calls=5", "--turns=600", "--duration=10m"); err != nil || !routed || o.Calls != 5 || o.Turns != 600 || o.Duration != 10*time.Minute {
+		t.Fatal("lost explicit daily limits", err)
 	}
 	if o, routed, err := plan("--share-persona=false", "--call-micros=2", "--spend-micros=8"); err != nil || !routed || !o.OmitPersona || o.CallMicros != 2 || o.SpendMicros != 8 {
 		t.Fatal("expected priced planning without the story", err)
 	}
-	for _, args := range [][]string{{"--calls=0"}, {"--call-micros=-1"}, {"--spend-micros=0"}, {"--call-micros=3", "--spend-micros=2"}} {
+	for _, args := range [][]string{{"--calls=0"}, {"--duration=0"}, {"--duration=-1m"}, {"--turns=0"}, {"--call-micros=-1"}, {"--spend-micros=0"}, {"--call-micros=3", "--spend-micros=2"}} {
 		if _, _, err := plan(args...); err == nil {
 			t.Fatal("accepted invalid budget", args)
 		}

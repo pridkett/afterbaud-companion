@@ -56,7 +56,7 @@ func register(id string, a adapter) {
 	games[id] = a
 }
 
-// A daily command without either pricing flag has a call budget only.
+// A daily command without either pricing flag has no currency cap.
 // Single-objective and Night Shift jobs still require explicit pricing.
 func (o Options) unpriced() bool {
 	return o.daily != nil && !o.Deterministic && o.CallMicros == -1 && o.SpendMicros == 0
@@ -98,8 +98,11 @@ func (o Options) Validate() error {
 	if o.Create && o.Resume {
 		return errors.New("use -resume only for an existing fighter, without -create")
 	}
-	if o.Duration <= 0 || o.Turns < 1 || o.Turns > 480 || o.RetreatHP < 0 || o.Calls < 0 || o.SpendMicros < 0 {
-		return errors.New("use a positive duration, 1–480 turns and nonnegative limits")
+	if o.daily == nil && (o.Duration <= 0 || o.Turns > 480) {
+		return errors.New("use a positive duration and at most 480 turns per objective")
+	}
+	if o.Duration < 0 || o.Turns < 1 || o.RetreatHP < 0 || o.Calls < 0 || o.SpendMicros < 0 {
+		return errors.New("use a positive turn count and nonnegative limits")
 	}
 	if !o.Deterministic && (o.Calls == 0 || !o.unpriced() && (o.CallMicros < 0 || o.CallMicros > o.SpendMicros)) {
 		return errors.New("authorize at least one planning request with -call-micros, -spend-micros and -calls, or use -deterministic")
@@ -201,8 +204,12 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if board != p.BoardID || account != p.AccountID || !slices.Contains(p.Games, o.Game) {
 		return empty, policy.ErrDenied
 	}
-	ctx, cancel := context.WithTimeout(ctx, o.Duration)
-	defer cancel()
+	// Playtest already applied any explicit daily timeout before discovery.
+	if o.daily == nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, o.Duration)
+		defer cancel()
+	}
 	t := policy.Target{Board: board, Account: account, Game: o.Game, Character: CharacterKey(o.Galaxy, o.Character)}
 	log, err := journal.Open(t)
 	if err != nil {
@@ -251,7 +258,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if o.BoardDay != "" && history.Day != o.BoardDay {
 		return empty, errors.New("board day changed before entry")
 	}
-	limits := policy.Limits{Turns: o.Turns, Duration: o.Duration, Calls: o.Calls, SpendMicros: o.SpendMicros, AllowUnpricedInference: o.unpriced()}
+	limits := policy.Limits{Turns: o.Turns, Duration: o.Duration, UntilCanceled: o.Duration == 0, Calls: o.Calls, SpendMicros: o.SpendMicros, AllowUnpricedInference: o.unpriced()}
 	s.run, err = policy.New(policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: limits}, policy.Observe|policy.Play|policy.Register|policy.Purchase|policy.Infer, refresh)
 	if err != nil {
 		return empty, err

@@ -235,6 +235,8 @@ func (d display) help(topic string) error {
 		arg, desc := flag.UnquoteUsage(f)
 		if f.Name == "game" {
 			desc += " Selects a sole choice or prompts in a terminal."
+		} else if topic == "play" && (f.Name == "calls" || f.Name == "duration" || f.Name == "turns") {
+			desc += " Single objective default " + f.DefValue + "."
 		} else if f.DefValue != "" && f.DefValue != "-1" && f.DefValue != "0" && f.DefValue != "false" {
 			desc += " (default " + f.DefValue + ")"
 		}

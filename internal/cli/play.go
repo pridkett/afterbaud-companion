@@ -46,11 +46,11 @@ func playOptions(o *shift.Options) *options {
 	flags.BoolVar(&o.File, "file", false, "submit and verify this visit's checkout after closing. Enabled by default in daily play")
 	flags.BoolVar(&o.Deterministic, "deterministic", false, "use local strategy in daily play or the first legal choice for a single objective")
 	flags.Int64Var(&o.CallMicros, "call-micros", -1, "Maximum price per request in millionths. Optional for daily play. Use 0 only for free inference.")
-	flags.Int64Var(&o.SpendMicros, "spend-micros", 0, "Total model budget in millionths. Requires --call-micros. Daily play limits calls alone if both price flags are omitted.")
-	flags.IntVar(&o.Calls, "calls", 32, "maximum planning requests")
-	flags.IntVar(&o.Turns, "turns", 64, "maximum game turns or combat choices including retreat. Daily play defaults to 480 per game")
+	flags.Int64Var(&o.SpendMicros, "spend-micros", 0, "Total model budget in millionths. Requires --call-micros. Daily play has no default currency cap.")
+	flags.IntVar(&o.Calls, "calls", 32, "Maximum planning requests across all games. Daily play has no default cap.")
+	flags.IntVar(&o.Turns, "turns", 64, "Maximum turns or combat choices per game. Daily play follows the game allowance.")
 	flags.IntVar(&o.RetreatHP, "retreat-hp", 5, "attempt retreat at or below this HP (a loss in The PIT!)")
-	flags.DurationVar(&o.Duration, "duration", 3*time.Minute, "time limit for this job")
+	flags.DurationVar(&o.Duration, "duration", 3*time.Minute, "Time limit per game. Daily play has no default timer.")
 	flags.BoolVar(&o.Trade.Enabled, "trade", false, "allow Trade Wars transit, scanning, docking and commodity trades")
 	flags.StringVar(&o.Trade.Ship, "ship", "", "exact Trade Wars ship name")
 	flags.IntVar(&o.Trade.To, "to", 0, "Trade Wars market sector")
@@ -78,19 +78,9 @@ func playCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if name != "" || flags.all {
-		// Daily play has distinct defaults. Explicit false values still win.
-		file, buy, turns := true, true, 480
-		flags.Visit(func(f *flag.Flag) {
-			switch f.Name {
-			case "turns":
-				turns = o.Turns
-			case "file":
-				file = o.File
-			case "buy-region":
-				buy = o.BuyRegion
-			}
-		})
-		o.File, o.BuyRegion, o.Turns = file, buy, turns
+		if err := dailyDefaults(flags, &o); err != nil {
+			return err
+		}
 		return playtest(ctx, flags, name, o)
 	}
 	if !flags.sharePersona {

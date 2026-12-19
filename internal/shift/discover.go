@@ -20,7 +20,7 @@ func discover(ctx context.Context, b Board, o *Options, family string) (console.
 	board, account := b.Identity()
 	t := policy.Target{Board: board, Account: account, Game: o.Game, Character: "[account discovery]"}
 	allowed := policy.Play | policy.Observe
-	task := policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: policy.Limits{Duration: o.Duration}}
+	task := policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: policy.Limits{Duration: o.Duration, UntilCanceled: o.Duration == 0}}
 	run, err := policy.New(task, allowed, func(ctx context.Context) (policy.Authority, error) {
 		r, w, e := b.RefreshGrant(ctx, o.Game)
 		if e != nil || !r || !w {

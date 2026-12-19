@@ -27,13 +27,14 @@ import (
 	"github.com/pridkett/bbs-common/doorctx"
 )
 
-// The fixture issues a disposable player credential for exactly one worker.
+// The fixture issues a disposable player credential for the requested workers.
 // Run the terminal and the companion separately. The door gets only the
 // launch context and the companion gets only its own account's MCP key.
 type fixtureBoard struct {
 	app                                  *bbs.App
 	observe                              func(*doorctx.CompanionLink) *doorctx.CompanionLink
 	game                                 door.Definition
+	games                                []door.Definition
 	player                               int64
 	boardID, origin, token, home         string
 	requests, inBytes, outBytes, replies atomic.Int64
@@ -117,7 +118,7 @@ func newFixtureGames(t *testing.T, games []string, filter func(http.Handler) htt
 		srv.Close()
 		t.Fatal(err)
 	}
-	f := &fixtureBoard{app: app, game: d, player: u.ID, boardID: id, origin: origin, token: token, home: t.TempDir()}
+	f := &fixtureBoard{app: app, game: d, games: doors, player: u.ID, boardID: id, origin: origin, token: token, home: t.TempDir()}
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, e := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 		if e != nil {
