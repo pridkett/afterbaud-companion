@@ -30,10 +30,10 @@ func optionsFor(topic string) *options {
 	switch cmd {
 	case "init":
 		o.StringVar(&o.profile, "profile", "", "Choose a profile `name`. First setup creates default. For a paired profile, go directly to LLM setup.")
-	case "scan", "listen", "skill", "dashboard", "night", "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
+	case "ask", "scan", "listen", "skill", "dashboard", "night", "run", "status", "pause", "resume", "stop", "notebook", "journal", "report", "outbox":
 		o.playerFlags()
 	}
-	if cmd == "listen" || cmd == "run" || cmd == "model" {
+	if cmd == "ask" || cmd == "listen" || cmd == "run" || cmd == "model" {
 		o.StringVar(&o.models, "models", "", "Model profiles JSON `file`. Overrides COMPANION_MODELS and the setup model.")
 	}
 	switch cmd {
@@ -82,7 +82,11 @@ func optionsFor(topic string) *options {
 	case "listen":
 		o.StringVar(&o.game, "game", "", "Installation `ID` with listen support from scan.")
 		o.IntVar(&o.limit, "limit", 0, "Cap model calls at `N` for this launch. A smaller profile budget still applies.")
-	case "run":
+	case "ask", "run":
+		o.StringVar(&o.game, "game", "", "Restrict this invocation to one enabled installation ID. Defaults to all enabled games.")
+		if cmd == "ask" {
+			break
+		}
 		o.StringVar(&o.name, "name", "Companion", "Helper `name` shown in the game, 1 to 48 printable bytes.")
 	case "report", "outbox":
 		if action == "day" {

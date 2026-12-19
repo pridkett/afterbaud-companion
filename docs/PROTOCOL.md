@@ -40,8 +40,16 @@ slow request prevents a later model call. It polls every 1.5–2 seconds or soon
 renewal interval, new events, status changes or completed inference.
 While out of budget it renews as away at the board's heartbeat interval.
 
-Only submitted tips questions for authorized, selected games can invoke
-the model. One inference runs at a time. A newer question on the same
+Alongside renewal, the helper checks for pending Kitty Planets questions
+on compatible installations with Player read and write access. It checks
+one worker every two seconds while idle, rotating between installations.
+Before answering, it rechecks the grant, question and revision. An
+unconfirmed reply is never retried for the same revision. Locally submitted
+dashboard questions share the helper connection and budget without
+posting questions or answers to the board.
+
+Only submitted questions for authorized, selected games can invoke
+the hints model. One inference runs at a time. A newer question on the same
 invitation displaces an older one. The helper discards a rejected answer
 and keeps polling for replacements. If a model fails, the helper sends
 a fixed suggestion to ask again later. A lost board connection cancels

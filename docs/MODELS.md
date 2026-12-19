@@ -113,11 +113,23 @@ Only requested results go to the model. The game author controls which
 fields these reads return. Check the guide and eligible tools with
 `companion skill -profile home -game bre-native`. Workers without a skill
 still receive advice from the question and any available scene.
-No game lookup runs while idle.
+Idle helpers make no model requests. A compatible Kitty Planets worker
+can receive a read for a pending private question while the helper waits.
 An unavailable result lets the model explain a missing fact or try another
 read. Losing the player grant stops the lookup.
 
-Each tool can run once, with at most three reads per question. Each model
+Dashboard **A** and `companion ask` allow general questions. With multiple
+games the model receives readable installation IDs. It can request a guide
+to enable the corresponding reads, or ask for saved numeric counters across
+games with `get_daily_status`. For an individual game, the model can also
+request the board dates, play flags, latest checkout status and remaining
+turns for today and yesterday. Report text and aliases stay private.
+The status comparison can read one skill and its approved
+status report per installation. Missing counters remain unknown. Each game
+read stays bound to its installation and player grant. In-game questions
+and explicit `--game` selections only expose one game's capabilities.
+
+Each tool can run once, with at most three model tool calls per question. Each model
 request uses a call from the configured budget, including the final
 answer. With one call left Companion asks for a direct answer. The
 original question deadline covers the entire exchange.

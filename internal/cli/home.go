@@ -98,6 +98,8 @@ func home(ctx context.Context) error {
 			}
 		case "test":
 			err = checkModel(ctx, router, model.Hints)
+		case "ask":
+			err = ui.askGames(ctx, func(ctx context.Context, text string) (string, error) { return askProfile(ctx, p, router, "", text) })
 		case "start":
 			var quit bool
 			quit, err = runHere(ctx, h, p, router)
@@ -142,13 +144,28 @@ func runHere(ctx context.Context, h deck.Home, p profile.Profile, router *model.
 	h.Owned = true
 	var last atomic.Value
 	h.LastReply = func() string { v, _ := last.Load().(string); return v }
-	helper := link.Helper{Profile: p, Name: "Companion", Model: router, OnReply: func(source string) { last.Store(time.Now().Format("15:04:05") + "   " + source) }}
+	questions := make(link.LocalQuestions)
+	helper := link.Helper{Profile: p, Name: "Companion", Model: router, Local: questions, OnActivity: func(game, source string) {
+		last.Store(time.Now().Format("15:04:05") + "   " + safeText(game) + "   " + source)
+	}}
 	done := make(chan error, 1)
 	go func() {
 		done <- service.RunWithModels(ctx, h.Profile, helper.Serve, router)
 		stop()
 	}()
-	_, screenErr := homeScreen(ctx, h, p)
+	ui := setupUI{display: output(ctx), in: os.Stdin}
+	var screenErr error
+	for {
+		var action string
+		action, screenErr = homeScreen(ctx, h, p)
+		if screenErr != nil || action != "ask" {
+			break
+		}
+		if err := ui.askGames(ctx, questions.Ask); err != nil && ctx.Err() == nil {
+			fmt.Fprintln(ui, err)
+			_, _ = ui.ask("Press Enter to return to the dashboard.", false)
+		}
+	}
 	stop()
 	err := <-done
 	if err != nil && !errors.Is(err, context.Canceled) {

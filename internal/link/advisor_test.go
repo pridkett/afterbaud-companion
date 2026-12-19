@@ -19,12 +19,13 @@ import (
 // Exercise discovery, structured results, event waits and a concurrent change
 // of mind with the same stateless HTTP transport as the board.
 func TestAdvice(t *testing.T) {
-	for _, scenario := range []string{"reply", "renamed", "planets", "repeated", "disconnect", "superseded", "read-only", "unsafe", "idle", "lost-receipt"} {
+	for _, scenario := range []string{"reply", "renamed", "planets", "shared-planets", "shared-changed", "repeated", "disconnect", "superseded", "read-only", "unsafe", "idle", "lost-receipt"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
 			defer cancel()
 			game, prefix := "exultimate", "game_custom."
-			if scenario == "planets" || scenario == "repeated" {
+			shared := strings.HasPrefix(scenario, "shared-")
+			if shared || scenario == "planets" || scenario == "repeated" {
 				game, prefix = "kitty-planets", "planets_"
 			}
 			if scenario == "renamed" {
@@ -68,7 +69,7 @@ func TestAdvice(t *testing.T) {
 				if scenario == "read-only" {
 					rights = rights[:1]
 				}
-				return obj{"games": []Game{{ID: game, Prefix: prefix, Rights: rights}}}
+				return obj{"board_id": "board", "account_id": "player", "games": []Game{{ID: game, Prefix: prefix, Rights: rights}}}
 			})
 			tool("afterbaud_list_games", func(obj) obj {
 				return obj{"games": []Game{{ID: game, Prefix: prefix}}}
@@ -86,7 +87,7 @@ func TestAdvice(t *testing.T) {
 						return obj{"panel": "world", "revision": "3", "question": "something else", "control": "tips"}
 					}
 				}
-				if scenario == "planets" {
+				if scenario == "planets" || scenario == "shared-planets" {
 					n = 3
 				}
 				return obj{"panel": "world", "revision": string(rune('0' + n)), "control": "tips", "question": "Where is the key?", "lines": []string{"SECRET_CHAT"}, "draft": "SECRET_DRAFT", "transcript": "SECRET_TRANSCRIPT", "objects": []obj{{"id": "SECRET_HANDLE", "name": "key", "east": 2}}}
@@ -159,6 +160,26 @@ func TestAdvice(t *testing.T) {
 			router, err := model.Load("")
 			if err != nil {
 				t.Fatal(err)
+			}
+			if shared {
+				h := &Helper{}
+				b.planetQuestion(ctx, h, router, game)
+				if requests.Load() != 0 {
+					t.Fatal("idle model call")
+				}
+				b.planetQuestion(ctx, h, router, game)
+				if scenario == "shared-planets" {
+					b.planetQuestion(ctx, h, router, game)
+					if posts.Load() != 1 {
+						t.Fatal("missing or repeated advice")
+					}
+				} else if posts.Load() != 0 {
+					t.Fatal("answered a replaced question")
+				}
+				if requests.Load() != 1 {
+					t.Fatal("wrong number of model calls")
+				}
+				return
 			}
 			err = b.Listen(ctx, game, router, 1, func(string) {})
 			success := scenario == "renamed" || scenario == "planets" || scenario == "reply" || scenario == "idle"

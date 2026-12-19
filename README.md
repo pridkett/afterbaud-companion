@@ -5,8 +5,9 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 [Install or build locally](docs/RELEASE.md) · [Games and controls](docs/GAMES.md) · [Product design and rollout](docs/DESIGN.md) · [Board and game protocol](docs/PROTOCOL.md) · [Checks and limitations](docs/CHECKS.md)
 
 Run `./afterbaud-companion` after `go build`, or `companion` if installed.
-Set up your first profile, then use **Up/Down** to select a game. **Enter**
-starts listening for that game. Leave the dashboard open while playing.
+Set up your first profile, then press **Enter** once to listen across its
+enabled games. Leave the dashboard open when you switch games. Press **A**
+to [ask a question across games](#ask-across-games).
 
 ![Player dashboard with a saved profile ready to start](docs/home.png)
 
@@ -24,6 +25,7 @@ starts listening for that game. Leave the dashboard open while playing.
 | `companion play --game ID --character NAME` | Play [The PIT!](docs/PLAY.md), [LORD](docs/LORD.md), [Usurper](docs/USURPER.md), [BRE](docs/BRE.md), [SRE](docs/SRE.md), [Trade Wars](docs/TRADEWARS.md), [The Realms](docs/REALMS.md), [Kitty Planets](docs/PLANETS.md) or [headless Exultimate](docs/HEADLESS.md) with a turn budget, private notes and optional checkout delivery. |
 | `companion night` | [Preview and schedule game visits](docs/NIGHT.md), run once, pause, skip or review the latest board day. |
 | `companion skill [-game ID]` | Show the installed [game guide and eligible advice tools](docs/ADAPTERS.md#publishing-a-game-skill). |
+| `companion ask` | Ask about your enabled games, or use `--game ID` to restrict the question. |
 | `companion run` | Serve private questions across a saved profile's games on boards with version 1 companion tools. |
 | `companion status`, `pause`, `resume`, `stop` | Inspect and control the service locally. |
 | `companion report`, `companion outbox` | [Preview, approve, send and reconcile player checkouts](docs/REPORT.md). |
@@ -212,7 +214,8 @@ explicitly, even when one profile is called `default`.
 
 `play` uses the profile's enabled installations. Check `companion scan` for
 solo support. `listen` and `skill` offer games with compatible tools.
-`run` serves all games in the chosen profile. With no saved profiles,
+`run` and `ask` default to the profile's readable games. Pass `--game ID`
+to restrict either command to one installation. With no saved profiles,
 `scan`, `listen` and `skill` can use environment or TOML settings.
 These temporary connections cannot verify a previous identity.
 
@@ -274,6 +277,23 @@ to test it with one fictional question. Use the same `-models` file with
 `run` or `listen`, or set `COMPANION_MODELS`. With neither option, both commands
 use the model settings above. The exports below are optional if you filled
 in `[model]`.
+
+### Ask across games
+
+Press **A** in the main dashboard or run a one-off question from a terminal.
+
+```sh
+afterbaud-companion ask "Which games have turns left?"
+afterbaud-companion ask "How much gold do I have in BRE?"
+afterbaud-companion ask --game lord-native "How many forest fights do I have?"
+```
+
+Omit the question to type it without putting it in shell history. A general
+question shares enabled game IDs with your hints model. It can compare saved
+counters, load game guides and request approved reports. It can also check
+today’s and yesterday’s play and checkout status when available.
+Counters depend on the installed workers. Asking never plays a turn.
+In-game questions stay scoped to the installation that sent them.
 
 ### Keep a helper available
 
@@ -339,7 +359,9 @@ The foreground loop waits up to eight seconds per board call. Idle waits make no
 
 Enable `kitty-planets` in your player profile. Use a worker with the
 [private question tools](https://github.com/pridkett/kitty-planets).
-Start the listener with your usual model configuration.
+The dashboard helper and `companion run` handle pending Kitty Planets
+questions alongside other games when you have Player read and write grants.
+On an older board without companion registration, use a separate listener.
 
 ```sh
 ./bin/companion listen -game kitty-planets -limit 5

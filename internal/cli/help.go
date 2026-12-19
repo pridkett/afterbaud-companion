@@ -121,7 +121,7 @@ func (d display) line(label, body string, indent int, shell bool) {
 var indexLabels = map[string]string{
 	"version": "Build information", "demo": "Offline dashboard", "dashboard": "Attach to player service", "config": "Local settings", "scan": "Check game access",
 	"init": "Set up board and LLM", "model": "Check a model route",
-	"feedback": "Build SysOp feedback", "night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
+	"feedback": "Build SysOp feedback", "night": "Schedule game visits", "play": "Run one game objective", "ask": "Ask across games", "run": "Start a live helper", "listen": "Legacy game advice",
 	"status": "Check helper state", "pause": "Suspend the helper", "resume": "Reconnect the helper", "stop": "End the helper",
 	"notebook": "Player notes and goals", "journal": "Check pending actions", "report": "Review a game report", "outbox": "Verify report delivery",
 }
@@ -233,7 +233,7 @@ func (d display) help(topic string) error {
 			first = false
 		}
 		arg, desc := flag.UnquoteUsage(f)
-		if f.Name == "game" {
+		if f.Name == "game" && topic != "ask" && topic != "run" {
 			desc += " Selects a sole choice or prompts in a terminal."
 		} else if f.DefValue != "" && f.DefValue != "-1" && f.DefValue != "0" && f.DefValue != "false" {
 			desc += " (default " + f.DefValue + ")"
@@ -281,7 +281,7 @@ func (d display) start() {
 	d.heading("2   Check the connection")
 	d.line("", "Use B to switch profiles. Press G to scan games or T to test the model with one potentially billable question. I changes model settings.", 2, false)
 	d.heading("3   Start and invite")
-	d.line("", "Press Enter to start Companion. Leave the dashboard open. Press J for your game's shortcut and invite Companion from inside the game.", 2, false)
+	d.line("", "Press Enter to listen across games. Press A to ask a private question. Press J for your game's shortcut and invite Companion from inside the game.", 2, false)
 	d.line("", "S then Y stops the helper. Q quits and stops a helper started here. A separately started helper keeps running.", 2, false)
 	d.heading("Separate terminals")
 	d.line("", "To run the helper independently, use these in two terminals.", 2, false)

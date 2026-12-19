@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -27,12 +28,17 @@ func TestHomeTerminal(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", root)
 	t.Setenv("AFTERBAUD_MCP_TOKEN", "first-key")
 	var starts, leaves, calls atomic.Int32
+	var multi atomic.Bool
 	board := boardFixture(t, "north", func(server *mcp.Server) {
 		for name, fields := range bridgeInputs {
 			mcp.AddTool(server, &mcp.Tool{Name: name, InputSchema: inputs(fields)}, func(_ context.Context, _ *mcp.CallToolRequest, in object) (*mcp.CallToolResult, object, error) {
+				games := []string{"exultimate"}
+				if multi.Load() {
+					games = append(games, "pit")
+				}
 				switch name {
 				case "afterbaud_companion_register":
-					if in["name"] != "Companion" {
+					if in["name"] != "Companion" || fmt.Sprint(in["games"]) != fmt.Sprint(games) {
 						t.Error("wrong helper name")
 					}
 					starts.Add(1)
@@ -41,7 +47,7 @@ func TestHomeTerminal(t *testing.T) {
 				case "afterbaud_companion_reply":
 					t.Error("unexpected reply")
 				}
-				return nil, object{"version": 1, "instance_id": "one", "lease": "private", "games": []string{"exultimate"}, "renew_seconds": 1, "expires_seconds": 4, "cursor": "1"}, nil
+				return nil, object{"version": 1, "instance_id": "one", "lease": "private", "games": games, "renew_seconds": 1, "expires_seconds": 4, "cursor": "1"}, nil
 			})
 		}
 	})
@@ -140,6 +146,24 @@ wait-exit
 	if err := profile.Create("default", p); err != nil {
 		t.Fatal(err)
 	}
+	multi.Store(true)
+	exercise(`wait Listen for all games
+keys enter
+wait Listening for all enabled games
+keys a
+wait Question (Enter to cancel)
+type What can I play?
+keys enter
+wait Press Enter to return
+expect Two steps east.
+keys enter
+wait Listening for all enabled games
+keys q
+wait-exit
+`)
+	if starts.Load() != 4 || leaves.Load() != 4 || calls.Load() != 2 {
+		t.Fatal("question restarted the helper or used unexpected calls", starts.Load(), leaves.Load(), calls.Load())
+	}
 	exercise(`wait CHOOSE A PROFILE
 expect home
 type default
@@ -166,7 +190,7 @@ wait-exit
 		})
 	}()
 	await(t, ready)
-	exercise(`wait Listen for this game
+	exercise(`wait Listen for all games
 expect default
 keys b
 wait Helper keeps running

@@ -12,7 +12,7 @@ var groups = []struct {
 	names []string
 }{
 	{"Get started", []string{"demo", "dashboard", "config", "scan", "skill", "init", "model", "version"}},
-	{"Play and private questions", []string{"play", "night", "run", "listen", "status", "pause", "resume", "stop"}},
+	{"Play and private questions", []string{"play", "night", "ask", "run", "listen", "status", "pause", "resume", "stop"}},
 	{"Notes and feedback", []string{"notebook", "journal", "report", "outbox", "feedback"}},
 }
 
@@ -125,9 +125,14 @@ var pages = map[string]page{
 		"Send one potentially billable request with fictional data and the task instructions. See the exact POST URL, model and API. On failure, check the HTTP status and provider message. Use model show for offline details.",
 		[]string{"model check", "model check -models models.json -task planning"},
 	},
+	"ask": {
+		"[--game ID] [--profile NAME] [--models FILE] [QUESTION]",
+		"Ask about your enabled games. Omit the question to type it privately or read it from stdin. Your hints model can see enabled game IDs and request guides and read-only game reports. Use --game to restrict the scope. No turns are played.",
+		[]string{"ask \"Where do I have turns left?\"", "ask --game bre-native"},
+	},
 	"run": {
-		"[-profile NAME] [-name NAME] [-models FILE]",
-		"Keep this process running on macOS or Linux. A saved profile and version 1 board tools are required. Use ! in native BRE or LORD. For the default board catalog use O, 1, A. Strategy prompts can include player stats. Waiting costs no calls. Use another terminal for status, pause, resume or stop. Ctrl+C ends the helper.",
+		"[-profile NAME] [-name NAME] [-models FILE] [--game ID]",
+		"Listen across all enabled games, or use --game to restrict the helper. Keep this process running on macOS or Linux. A saved profile and version 1 board tools are required. Use ! in native BRE or LORD. For the default board catalog use O, 1, A. Strategy prompts can include player stats. Waiting costs no calls. Use another terminal for status, pause, resume or stop. Ctrl+C ends the helper.",
 		[]string{"run -profile home -name Laptop", "status -profile home", "stop -profile home"},
 	},
 	"listen": {

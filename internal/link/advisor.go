@@ -59,6 +59,28 @@ func (b *Board) ListenGames() []string {
 	return ids
 }
 
+func (b *Board) readPage(ctx context.Context, game string) (page, error) {
+	var p page
+	e := b.call(ctx, b.gameTool(game, "look"), map[string]any{}, &p)
+	if e == nil && p.Revision == "" {
+		e = errors.New("missing scene revision")
+	}
+	return p, e
+}
+
+func (b *Board) sendTip(ctx context.Context, game, revision, tip string) error {
+	id := rand.Text()
+	var receipt struct {
+		ID     string `json:"action_id"`
+		Result string `json:"result"`
+	}
+	err := b.call(ctx, b.gameTool(game, "advise"), map[string]string{"action_id": id, "expected_revision": revision, "text": tip}, &receipt)
+	if err != nil || receipt.ID != id || receipt.Result != "advised" {
+		return errors.New("tip unconfirmed. Check the game before restarting")
+	}
+	return nil
+}
+
 // Listen is a foreground, advice-only loop. Wait results can be deltas.
 // Fetch the full visible page before inference and recheck before posting.
 // A missing seat or ambiguous receipt stops the run, with no automatic replay.
@@ -75,15 +97,7 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 	if err != nil {
 		return err
 	}
-	read := func() (page, error) {
-		var p page
-		e := b.call(ctx, b.gameTool(game, "look"), map[string]any{}, &p)
-		if e == nil && p.Revision == "" {
-			e = errors.New("missing scene revision")
-		}
-		return p, e
-	}
-	p, err := read()
+	p, err := b.readPage(ctx, game)
 	if err != nil {
 		return err
 	}
@@ -103,27 +117,21 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 			if err != nil {
 				return err
 			}
-			fresh, err := read()
+			fresh, err := b.readPage(ctx, game)
 			if err != nil {
 				return err
 			}
 			// Planets issues a new revision even for identical questions.
 			same := family != "kitty-planets" || fresh.Revision == p.Revision
 			if same && fresh.eligible() && fresh.Question == p.Question {
-				id := rand.Text()
-				var receipt struct {
-					ID     string `json:"action_id"`
-					Result string `json:"result"`
-				}
-				err = b.call(ctx, b.gameTool(game, "advise"), map[string]string{"action_id": id, "expected_revision": fresh.Revision, "text": tip}, &receipt)
-				if err != nil || receipt.ID != id || receipt.Result != "advised" {
-					return errors.New("tip unconfirmed. Check the game before restarting")
+				if err := b.sendTip(ctx, game, fresh.Revision, tip); err != nil {
+					return err
 				}
 				notice("Private tip acknowledged.")
 				if !unlimited && limit == 0 {
 					break
 				}
-				p, err = read()
+				p, err = b.readPage(ctx, game)
 				if err != nil {
 					return err
 				}
@@ -140,7 +148,7 @@ func (b *Board) Listen(ctx context.Context, game string, m *model.Router, limit 
 		}
 		if !update.Unchanged {
 			if update.Question != "" {
-				p, err = read()
+				p, err = b.readPage(ctx, game)
 				if err != nil {
 					return err
 				}

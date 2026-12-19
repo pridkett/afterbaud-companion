@@ -106,6 +106,12 @@ func (r *Router) investigate(ctx context.Context, instructions string, scene Sce
 			return "", err
 		}
 		remaining = slices.Delete(remaining, i, i+1)
+		// Only a local capability can return a typed Skill. Never accept
+		// tool definitions or routing decisions from remote JSON results.
+		if guide, ok := result.(Skill); ok {
+			remaining = append(remaining, guide.Tools...)
+			result = wire{"title": guide.Title, "game_guide": guide.Instructions}
+		}
 		output, err := json.Marshal(result)
 		if err != nil || result == nil {
 			output = []byte(`{"error":"Read unavailable. Try another relevant tool or explain what to check."}`)

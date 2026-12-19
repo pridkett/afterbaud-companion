@@ -12,9 +12,14 @@ requests until you choose an action.
 2. With the helper stopped, use **I** to set up or change the model for hints and daily play.
    **G** scans game access. **T** then **Y** tests the model with one
    fictional question that may incur charges.
-3. Use **Up/Down** and **Enter** to listen for one game. Leave this
-   window open and use the [in-game shortcut](GAMES.md). The last reply
-   line identifies whether the model was used without displaying your question.
+3. Press **Enter** to listen across the profile's readable games. Use
+   **Up/Down** to browse shortcuts and **L** to listen only to the highlighted
+   game. Leave the window open and use the [in-game shortcut](GAMES.md).
+   **J** cycles the shortcuts while listening. The last activity shows the
+   game and reply source without displaying your question.
+   Press **A** before starting or while this dashboard's helper is available
+   to [ask a private question](../README.md#ask-across-games). A running
+   helper shares its model, game selection and remaining budget with Ask.
 4. **S** then **Y** stops the helper and returns to the start screen.
    **Q** quits and stops a helper started here. If you opened the
    dashboard on an existing helper, **Q** leaves that helper running.

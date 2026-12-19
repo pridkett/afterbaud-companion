@@ -12,8 +12,9 @@ can offer fewer tools. See [discovery](ADAPTERS.md) for the checks.
 Start `companion run -profile home -name Guide` with a hints model.
 A scan checks board permissions only. Open the native game from the board after the helper is available. Look for the invite option on the menu. The shortcut appears only in supported
 views. Submit a question to share it. Escape cancels a draft. Leave
-the service running for later games. For Kitty Planets, stop the helper
-with `companion stop -profile home` before starting the separate listener.
+the service running as you switch games. The helper also checks for pending
+Kitty Planets requests when the worker supports private advice and you have
+Player read and write grants.
 
 | Game and native ID | Where to ask | What a separate autonomous visit can do |
 | --- | --- | --- |
@@ -25,7 +26,7 @@ with `companion stop -profile home` before starting the separate listener.
 | [Solar Realms Elite](SRE.md) · `sre` | **!** in the Galaxy Menu or Government Spending | Review one empire. A credit cap can authorize one food planet at a saved spending step. |
 | [Trade Wars](TRADEWARS.md) · `tradewars-go` | **!** at the ship prompt | Check a route or attempt a bounded trade with explicit limits. |
 | [The Realms](REALMS.md) · `the-realms` | **!** in the graphical adventure hub | Move an existing ruler's company one eligible hex. |
-| [Kitty Planets](PLANETS.md) · `kitty-planets` | Start `companion listen -profile home -game kitty-planets -limit 5` and use **/ask** in the door. | Review the captain's report or explicitly draft one ship hold. The player submits. |
+| [Kitty Planets](PLANETS.md) · `kitty-planets` | Use **/ask** in the door and **/cancelask** to withdraw. | Review the captain's report or explicitly draft one ship hold. The player submits. |
 
 On the default graphical board, **O → B** opens BRE and **O → L** opens LORD.
 Press **!**, choose the helper number, type a question and press **Enter**.

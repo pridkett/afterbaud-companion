@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -55,6 +56,12 @@ func runCommand(ctx context.Context, args []string) error {
 	p, err := profile.Load(flags.profile)
 	if err != nil {
 		return err
+	}
+	if flags.game != "" {
+		if !slices.Contains(p.Games, flags.game) {
+			return errors.New("game not enabled in this profile")
+		}
+		p.Games = []string{flags.game}
 	}
 	m, err := model.Load(flags.models)
 	if err != nil {
