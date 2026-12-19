@@ -23,7 +23,7 @@ var children = map[string][]string{
 	"model":    {"show", "check", "compare"},
 	"report":   {"preview", "show", "file"},
 	"outbox":   {"day", "review", "send", "reconcile", "retry"},
-	"notebook": {"prepare", "import", "dial", "export"},
+	"notebook": {"prepare", "persona", "import", "dial", "export"},
 }
 
 var pages = map[string]page{
@@ -52,7 +52,7 @@ var pages = map[string]page{
 	"night skip":    {"[-game ID] [options]", "Skip a pending job for this board day. Pause first to prevent a race with entry.", []string{"night skip -game thepit"}},
 	"play": {
 		"GAME [options] | --all [options] | [-game ID] -character NAME [options]",
-		"Play GAME or --all to spend daily turns on existing characters in profile order. This files reports automatically and can buy one BRE agricultural region per year. Use --file=false or --buy-region=false to opt out. Use --style for a temporary strategy. Daily play uses local decisions unless you authorize model planning. For one objective use the -character form. For exultimate, use a dedicated marked account and -create because entry can register a character. For kitty-planets, survey an existing captain or use -hold-ship to draft one hold without submitting. For the-realms, use the full ruler ID to explore one safe hex. For tradewars-go, authorize one route with -trade, -ship and -to. Add -sell-at for a second port. For sre, specify -galaxy and the exact empire name. A positive -food-planet-credits cap allows one food planet during saved phase 11. In bre-native, play one economic year with an existing realm. Use -buy-region only for a new year or -resume to finish spending without purchasing. Use your exact character name to play one PIT! trainee bout, LORD forest search or Usurper solo dungeon encounter. Defeat can cost gold. The PIT! deposits pocket gold when possible and counts retreat as a loss. Usurper retreat can fail and cost HP. With -create, Usurper registers a female Troll Barbarian if needed. Register in LORD yourself. Choose -deterministic or supply a planning route and -call-micros. Use -file for report delivery.",
+		"Play GAME or --all to spend daily turns on existing characters in profile order. This files reports automatically and can buy one BRE agricultural region per year. Use --file=false or --buy-region=false to opt out. Use --style for a temporary strategy. Daily play uses your setup model and character story by default. Calls may incur charges. Use --deterministic to play locally or --share-persona=false to omit the story. For one objective use the -character form. For exultimate, use a dedicated marked account and -create because entry can register a character. For kitty-planets, survey an existing captain or use -hold-ship to draft one hold without submitting. For the-realms, use the full ruler ID to explore one safe hex. For tradewars-go, authorize one route with -trade, -ship and -to. Add -sell-at for a second port. For sre, specify -galaxy and the exact empire name. A positive -food-planet-credits cap allows one food planet during saved phase 11. In bre-native, play one economic year with an existing realm. Use -buy-region only for a new year or -resume to finish spending without purchasing. Use your exact character name to play one PIT! trainee bout, LORD forest search or Usurper solo dungeon encounter. Defeat can cost gold. The PIT! deposits pocket gold when possible and counts retreat as a loss. Usurper retreat can fail and cost HP. With -create, Usurper registers a female Troll Barbarian if needed. Register in LORD yourself. Choose -deterministic or supply a planning route and -call-micros. Use -file for report delivery.",
 		[]string{"play BRE", "play --all --style cautious", "play --character Example --deterministic --file",
 			"play -game exultimate -character Lantern -create -turns 32 -duration 2m -deterministic",
 			"play -game kitty-planets -character Pilot -hold-ship 1 -deterministic",
@@ -107,7 +107,7 @@ var pages = map[string]page{
 	},
 	"model": {
 		"show | check | compare [options]",
-		"Inspect or test the provider for one task. TOML and environment defaults configure hints. Use a named model profiles JSON file for planning or summaries. A failed route never switches to another provider.",
+		"Inspect or test the provider for one task. Setup, TOML and environment defaults configure hints and planning. Use a named model profiles JSON file for separate providers or summaries. A failed route never switches to another provider.",
 		[]string{"model show", "model check -task hints", "model show -models models.json -task planning"},
 	},
 	"model show": {
@@ -156,9 +156,14 @@ var pages = map[string]page{
 		[]string{"stop -profile home"},
 	},
 	"notebook": {
-		"prepare | import | dial | export [options]",
+		"prepare | persona | import | dial | export [options]",
 		"Manage private Markdown offline, scoped to a saved board, player, installation and character. Import existing notes before the first prepare. Notebook commands never send notes to a board or model.",
 		[]string{"notebook prepare -game pit -character Fir", "help notebook dial"},
+	},
+	"notebook persona": {
+		"[-game ID] -character NAME [-from FILE [-reason TEXT] | -out FILE]",
+		"Show or create the active character profile offline. Merge a complete or partial TOML file with --from. Keep using the exact in-game name. Priority, habit, lucky number and dials guide daily play. The original roll and game notes stay in the notebook.",
+		[]string{"notebook persona --game bre-native --character Example", "notebook persona --game bre-native --character Example --from ruler.toml"},
 	},
 	"notebook prepare": {
 		"[-game ID] -character NAME [-profile NAME]",

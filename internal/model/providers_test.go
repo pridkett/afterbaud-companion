@@ -57,6 +57,9 @@ func TestNativeBoundaries(t *testing.T) {
 						}
 					}
 					if task == Planning {
+						if !strings.Contains(body.System+body.Instructions, "Play in character") || !strings.Contains(body.System+body.Instructions, "Call choose_option") {
+							t.Error("missing roleplaying or tool instructions")
+						}
 						if len(body.Tools) != 1 || body.Tools[0].Name != choiceName || body.Choice.Name != choiceName {
 							t.Error("wrong planning tool")
 							return

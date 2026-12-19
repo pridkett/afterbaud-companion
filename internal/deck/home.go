@@ -105,7 +105,7 @@ func (d panel) homeFrame(row func(int, int, string)) {
 				row(21, dim, "Strategy questions share player stats with the model.")
 			}
 			if len(h.Games) == 0 || h.Model == "" {
-				row(20, mint, "[Enter] Set up your hints model and games")
+				row(20, mint, "[Enter] Set up your model and games")
 			}
 			if h.ModelProblem != "" {
 				row(21, peach, h.ModelProblem)

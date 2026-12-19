@@ -9,7 +9,7 @@ requests until you choose an action.
 1. Press **Enter** to pair a board if you have no profile. Companion selects
    `default` when present or the first saved profile alphabetically.
    **B** cycles profiles and **N** adds one.
-2. With the helper stopped, use **I** to set up or change your hints model.
+2. With the helper stopped, use **I** to set up or change the model for hints and daily play.
    **G** scans game access. **T** then **Y** tests the model with one
    fictional question that may incur charges.
 3. Use **Up/Down** and **Enter** to listen for one game. Leave this

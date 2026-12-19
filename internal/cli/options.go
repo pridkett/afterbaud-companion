@@ -12,8 +12,8 @@ import (
 // the parser's own flag names, descriptions and defaults.
 type options struct {
 	*flag.FlagSet
-	all                                                               bool
-	style                                                             string
+	all, sharePersona                                                 bool
+	style, from                                                       string
 	profile, models, task, game, character, galaxy, out, dial, reason string
 	plan, at, zone                                                    string
 	url, keyRef, games, name, id, root, day                           string
@@ -34,7 +34,7 @@ func optionsFor(topic string) *options {
 		o.playerFlags()
 	}
 	if cmd == "listen" || cmd == "run" || cmd == "model" {
-		o.StringVar(&o.models, "models", "", "Model profiles JSON `file`. Overrides COMPANION_MODELS and the single hints model.")
+		o.StringVar(&o.models, "models", "", "Model profiles JSON `file`. Overrides COMPANION_MODELS and the setup model.")
 	}
 	switch cmd {
 	case "feedback":
@@ -98,6 +98,10 @@ func optionsFor(topic string) *options {
 		o.StringVar(&o.galaxy, "galaxy", "", "Exact galaxy for SRE visits.")
 		o.StringVar(&o.character, "character", "", "Exact in-game `name`. Required.")
 		switch action {
+		case "persona":
+			o.StringVar(&o.from, "from", "", "Merge persona TOML from a `file` or - for standard input.")
+			o.StringVar(&o.out, "out", "", "Write the active persona to a new private TOML `file`.")
+			o.StringVar(&o.reason, "reason", "", "Short explanation of this character change.")
 		case "export":
 			o.StringVar(&o.out, "out", "", "New private Markdown `file`. Required.")
 		case "dial":

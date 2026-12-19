@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -262,12 +263,50 @@ func TestBREYearDailyStyle(t *testing.T) {
 	f := newFixture(t, "bre-native")
 	seedRealm(t, f)
 	f.setup(t)
+	save := f.companion(t, "", "notebook", "persona", "--character", "Example", "--from", "-")
+	save.Stdin = strings.NewReader("priority = 'security'\nhabit = 'reserve'\nvoice = 'Count the grain twice.'\n[dials]\nrisk=2\n")
+	before, err := save.CombinedOutput()
+	if err != nil || !bytes.Contains(before, []byte("grain council")) {
+		t.Fatalf("save persona: %v %s", err, before)
+	}
 	out, err := f.companion(t, "", "play", "BRE", "--style", "bold", "--turns", "1", "--file=false").CombinedOutput()
 	if err != nil || !bytes.Contains(out, []byte("Bought one agricultural region")) || !bytes.Contains(out, []byte("turns left 7")) || f.reports.Load() != 0 {
 		t.Fatalf("bounded play: %v %s", err, out)
 	}
+	// Save a model through the same setup command as an interactive player.
+	var calls atomic.Int32
+	planner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		data, _ := io.ReadAll(r.Body)
+		var request struct {
+			Model    string
+			Messages []struct{ Content string }
+		}
+		if json.Unmarshal(data, &request) != nil || request.Model != "ruler-model" || r.Header.Get("Authorization") != "Bearer planner-key" || r.URL.Path != "/v1/chat/completions" || len(request.Messages) != 2 {
+			t.Error("wrong setup model, API or credential")
+			return
+		}
+		prompt := request.Messages[1].Content
+		if !strings.Contains(prompt, "Count the grain twice.") || !strings.Contains(prompt, "Priority security") || !strings.Contains(prompt, "game_guide") || !strings.Contains(prompt, "buy one agricultural region") || strings.Contains(prompt, f.token) || strings.Contains(prompt, "Example") {
+			t.Error("missing persona, guide or options, or included private identity")
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"1"}}]}`)
+	}))
+	defer planner.Close()
+	setup := f.companion(t, "", "init", "--profile", "default")
+	setup.Stdin = strings.NewReader("4\n" + planner.URL + "\n1\nruler-model\nplanner-key\n")
+	if _, err := setup.CombinedOutput(); err != nil || calls.Load() != 0 {
+		t.Fatalf("setup failed or contacted the model: %v", err)
+	}
 	out, err = f.companion(t, "", "play", "BRE").CombinedOutput()
-	if err != nil || !bytes.Contains(out, []byte("7 completed objectives")) || !bytes.Contains(out, []byte("checkout verified")) || f.reports.Load() != 1 {
+	if calls.Load() != 7 || !bytes.Contains(out, []byte("No purchase.")) {
+		t.Fatalf("expected seven model decisions to save gold, got %d: %s", calls.Load(), out)
+	}
+	if err != nil || !bytes.Contains(out, []byte("Priority security")) || !bytes.Contains(out, []byte("7 completed objectives")) || !bytes.Contains(out, []byte("checkout verified")) || f.reports.Load() != 1 {
 		t.Fatalf("default daily play: %v %s", err, out)
+	}
+	after, err := f.companion(t, "", "notebook", "persona", "--character", "Example").CombinedOutput()
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("daily play or temporary style changed the character profile")
 	}
 }

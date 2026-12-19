@@ -35,7 +35,7 @@ type Options struct {
 	Game, Character, Galaxy                   string
 	FoodPlanetCredits, HoldShip               int
 	Create, Resume, Heal, File, Deterministic bool
-	BuyRegion                                 bool
+	BuyRegion, OmitPersona                    bool
 	Started                                   func(id string) error
 	Propose                                   func(string) error
 	BeforeAction                              func(context.Context) error
@@ -54,6 +54,12 @@ func register(id string, a adapter) {
 		panic("duplicate shift adapter")
 	}
 	games[id] = a
+}
+
+// A daily command without either pricing flag has a call budget only.
+// Single-objective and Night Shift jobs still require explicit pricing.
+func (o Options) unpriced() bool {
+	return o.daily != nil && !o.Deterministic && o.CallMicros == -1 && o.SpendMicros == 0
 }
 
 func (o Options) Validate() error {
@@ -95,7 +101,7 @@ func (o Options) Validate() error {
 	if o.Duration <= 0 || o.Turns < 1 || o.Turns > 480 || o.RetreatHP < 0 || o.Calls < 0 || o.SpendMicros < 0 {
 		return errors.New("use a positive duration, 1–480 turns and nonnegative limits")
 	}
-	if !o.Deterministic && (o.CallMicros < 0 || o.CallMicros > o.SpendMicros || o.Calls == 0) {
+	if !o.Deterministic && (o.Calls == 0 || !o.unpriced() && (o.CallMicros < 0 || o.CallMicros > o.SpendMicros)) {
 		return errors.New("authorize at least one planning request with -call-micros, -spend-micros and -calls, or use -deterministic")
 	}
 	return nil
@@ -137,6 +143,9 @@ func (s *session) choose(ctx context.Context, t model.Turn) (string, error) {
 			return d.pick(t), nil
 		}
 		t.Style, t.Guide = d.strategy(), d.guide
+		if !s.opts.OmitPersona && d.style == "persona" {
+			t.Persona = d.character.Story()
+		}
 		if t.Stats == nil {
 			t.Stats = make(map[string]int)
 		}
@@ -150,7 +159,10 @@ func (s *session) choose(ctx context.Context, t model.Turn) (string, error) {
 	if s.router.Remaining(model.Planning) == 0 {
 		return "", model.ErrBudget
 	}
-	op := policy.Operation{Action: policy.Infer, Cost: policy.Cost{Known: true, SpendMicros: s.opts.CallMicros}}
+	op := policy.Operation{Action: policy.Infer}
+	if !s.opts.unpriced() {
+		op.Cost = policy.Cost{Known: true, SpendMicros: s.opts.CallMicros}
+	}
 	var choice string
 	err := s.run.Dispatch(ctx, op, func(ctx context.Context) error {
 		seat, err := s.board.Presence(ctx, s.opts.Game)
@@ -239,7 +251,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	if o.BoardDay != "" && history.Day != o.BoardDay {
 		return empty, errors.New("board day changed before entry")
 	}
-	limits := policy.Limits{Turns: o.Turns, Duration: o.Duration, Calls: o.Calls, SpendMicros: o.SpendMicros}
+	limits := policy.Limits{Turns: o.Turns, Duration: o.Duration, Calls: o.Calls, SpendMicros: o.SpendMicros, AllowUnpricedInference: o.unpriced()}
 	s.run, err = policy.New(policy.Task{Target: t, Mode: policy.Autonomous, Allowed: allowed, Limits: limits}, policy.Observe|policy.Play|policy.Register|policy.Purchase|policy.Infer, refresh)
 	if err != nil {
 		return empty, err
@@ -254,7 +266,7 @@ func Play(ctx context.Context, b Board, p profile.Profile, o Options, router *mo
 	}
 
 	if d := o.daily; d != nil {
-		d.prepare(previous.Dials)
+		d.prepare(previous.Character)
 		if o.Propose != nil {
 			if err := o.Propose("Playing as " + d.strategy()); err != nil {
 				return empty, err

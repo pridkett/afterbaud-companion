@@ -173,3 +173,17 @@ func TestDeadlineAndOverlap(t *testing.T) {
 		check(t, r, op, context.DeadlineExceeded)
 	})
 }
+
+func TestInferenceByCalls(t *testing.T) {
+	task, a := example()
+	task.Limits.AllowUnpricedInference = true
+	if _, err := New(task, all, func(context.Context) (Authority, error) { return a, nil }); err == nil {
+		t.Fatal("allowed unpriced calls with a currency limit")
+	}
+	task.Limits.SpendMicros = 0
+	r := start(t, task, all, &a)
+	check(t, r, Operation{Action: Play}, ErrCost)
+	check(t, r, Operation{Action: Infer, Cost: Cost{Turns: 1}}, ErrCost)
+	check(t, r, Operation{Action: Infer}, nil)
+	check(t, r, Operation{Action: Infer}, ErrLimit)
+}

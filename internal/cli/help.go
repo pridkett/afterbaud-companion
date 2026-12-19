@@ -277,7 +277,7 @@ func (d display) start() {
 	d.title("first connection")
 	d.line("", "Run companion without arguments to open the dashboard. Press Enter to pair a board or start your helper. Press D for the offline demo.", 2, false)
 	d.heading("1   Set up your player")
-	d.line("", "Create a player key in Afterbaud with P, then 5, then A. Paste it at the hidden prompt and pick games by number. Choose a model for hints.", 2, false)
+	d.line("", "Create a player key in Afterbaud with P, then 5, then A. Paste it at the hidden prompt and pick games by number. Choose a model for hints and daily play.", 2, false)
 	d.heading("2   Check the connection")
 	d.line("", "Use B to switch profiles. Press G to scan games or T to test the model with one potentially billable question. I changes model settings.", 2, false)
 	d.heading("3   Start and invite")

@@ -24,7 +24,8 @@ func playOptions(o *shift.Options) *options {
 	opts := &options{FlagSet: flags}
 	opts.playerFlags()
 	flags.BoolVar(&opts.all, "all", false, "Playtest enabled games in order, using existing characters and filing each visit.")
-	flags.StringVar(&opts.style, "style", "persona", "Daily play uses notebook dials by default. Override with cautious, bold or merchant.")
+	flags.BoolVar(&opts.sharePersona, "share-persona", true, "Include the character story in daily model planning. Set --share-persona=false to send structured preferences only.")
+	flags.StringVar(&opts.style, "style", "persona", "Daily play uses the saved character profile by default. Override with cautious, bold or merchant.")
 	flags.StringVar(&opts.models, "models", "", "Planning profiles JSON `file`. Overrides COMPANION_MODELS.")
 	flags.StringVar(&opts.game, "game", "", "Enabled installation `ID` from scan.")
 	flags.StringVar(&o.Character, "character", "", "exact in-game name (board alias for a new PIT! fighter)")
@@ -44,8 +45,8 @@ func playOptions(o *shift.Options) *options {
 	flags.BoolVar(&o.Heal, "heal", false, "allow paying for full healing in The PIT!")
 	flags.BoolVar(&o.File, "file", false, "submit and verify this visit's checkout after closing. Enabled by default in daily play")
 	flags.BoolVar(&o.Deterministic, "deterministic", false, "use local strategy in daily play or the first legal choice for a single objective")
-	flags.Int64Var(&o.CallMicros, "call-micros", -1, "Set the maximum price per request in millionths. Required for model planning. Use 0 only for free inference.")
-	flags.Int64Var(&o.SpendMicros, "spend-micros", 0, "Total model budget in millionths. Defaults to zero.")
+	flags.Int64Var(&o.CallMicros, "call-micros", -1, "Maximum price per request in millionths. Optional for daily play. Use 0 only for free inference.")
+	flags.Int64Var(&o.SpendMicros, "spend-micros", 0, "Total model budget in millionths. Requires --call-micros. Daily play limits calls alone if both price flags are omitted.")
 	flags.IntVar(&o.Calls, "calls", 32, "maximum planning requests")
 	flags.IntVar(&o.Turns, "turns", 64, "maximum game turns or combat choices including retreat. Daily play defaults to 480 per game")
 	flags.IntVar(&o.RetreatHP, "retreat-hp", 5, "attempt retreat at or below this HP (a loss in The PIT!)")
@@ -91,6 +92,9 @@ func playCommand(ctx context.Context, args []string) error {
 		})
 		o.File, o.BuyRegion, o.Turns = file, buy, turns
 		return playtest(ctx, flags, name, o)
+	}
+	if !flags.sharePersona {
+		return errors.New("--share-persona requires daily model planning")
 	}
 	if flags.style != "persona" {
 		return errors.New("--style requires play GAME or play --all")

@@ -75,6 +75,7 @@ type route struct {
 var (
 	namePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 	keyPattern  = regexp.MustCompile(`^(env|keychain):COMPANION_MODEL_KEY(_[A-Za-z0-9_]+)?$`)
+	ErrNoModel  = errors.New("no model configured. Run companion init to set up a model")
 	ErrBudget   = errors.New("model call budget exhausted")
 )
 
@@ -158,6 +159,9 @@ func LoadForListen(path string, legacyLimit int) (*Router, error) {
 		if err != nil {
 			return nil, err
 		}
+		if defaults.ModelURL == "" && defaults.ModelName == "" && defaults.ModelKey.Ref() == "" && defaults.ModelAPI == "" {
+			return nil, ErrNoModel
+		}
 		if defaults.ModelURL == "" || defaults.ModelName == "" {
 			return nil, errors.New("missing model server or model ID. Run companion init with your player profile to set up a model")
 		}
@@ -165,9 +169,9 @@ func LoadForListen(path string, legacyLimit int) (*Router, error) {
 			Endpoint: defaults.ModelURL, API: defaults.ModelAPI, Model: defaults.ModelName, KeyRef: defaults.ModelKey.Ref(),
 			Timeout: "30s", ContextBytes: 64 << 10, MaxTokens: 100, CallBudget: max(1, legacyLimit),
 		}
-		// The default interactive route has no cap. Keep explicit file budgets positive.
-
-		r, err := New(Config{Profiles: map[string]Profile{"default": p}, Tasks: map[Task]string{Hints: "default"}})
+		// Setup selects a shared model. Daily play also limits calls across
+		// the whole invocation. Explicit JSON files keep their own task map.
+		r, err := New(Config{Profiles: map[string]Profile{"default": p}, Tasks: map[Task]string{Hints: "default", Planning: "default"}})
 		if err == nil && legacyLimit == 0 {
 			r.routes[Hints].left = -1
 		}
@@ -244,7 +248,7 @@ func (r *Router) Describe(task Task) (string, error) {
 	case Hints:
 		fields = "submitted question, panel, live player counters, visible objects and available read-only game tool results (including saved player stats and rules)"
 	case Planning:
-		fields = "game, goal, numeric stats and available options"
+		fields = "game, goal, numeric stats, available options and, for daily play, game guide and character preferences including the story by default"
 	case Summaries:
 		fields = "game, outcome, turn and action counts"
 	}
@@ -258,6 +262,9 @@ func (r *Router) Describe(task Task) (string, error) {
 	budget := fmt.Sprintf("%d calls left", r.Remaining(task))
 	if r.Remaining(task) < 0 {
 		budget = "No call limit"
+		if task == Planning {
+			budget = "Daily play uses --calls (default 32)"
+		}
 	}
 	return fmt.Sprintf("%s via %s (%s, %s) at %s, %s. %s. Live input includes %s.", task, p.name, p.Model, p.API, p.Endpoint, auth, budget, fields), nil
 }

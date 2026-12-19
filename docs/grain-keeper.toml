@@ -1,0 +1,19 @@
+# A BRE ruler. Apply to an existing realm with notebook persona --from.
+background = "Mara Venn kept the grain ledger at North Ford. When the river froze, she opened the warehouses against orders. The villages still elect her every spring."
+temperament = "Patient with farmers. Merciless with a bad estimate."
+voice = "Speaks in quantities. ‘We have six weeks of wheat and four weeks of winter. Ask me again in March.’"
+wants = "Keep every village fed for a full year without borrowing."
+strategy = "Expand agricultural land while food is tight. Once the harvest is safe, build a cash reserve before expanding again."
+grudge = "The river guild charged triple for the last barge of seed."
+wont_do = "Empty the emergency fund for a better place on the scoreboard."
+quirk = "Prices every ambitious proposal in weeks of bread."
+priority = "growth"
+habit = "reserve"
+lucky_number = 13
+
+[dials]
+aggression = 3
+risk = 4
+greed = 5
+loyalty = 9
+chattiness = 2

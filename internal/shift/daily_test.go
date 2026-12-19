@@ -35,25 +35,51 @@ func TestDailyStyle(t *testing.T) {
 		buy, fight int
 	}{{"bold", 0, 0}, {"cautious", 1, 1}, {"merchant", 0, 0}} {
 		d := dailyPlay{style: tc.style}
-		d.prepare(nil)
+		d.prepare(notebook.Character{})
 		if d.pick(buy) != buy.Options[tc.buy] || d.pick(fight) != fight.Options[tc.fight] {
 			t.Fatal(tc.style, d.pick(buy), d.pick(fight))
 		}
 	}
 	d := dailyPlay{style: "persona"}
-	d.prepare(map[string]int{"risk": 2, "greed": 1, "aggression": 1})
+	d.prepare(notebook.Character{Dials: map[string]int{"risk": 2, "greed": 1, "aggression": 1}})
 	if d.pick(buy) != buy.Options[1] {
 		t.Fatal("ignored risk")
 	}
-	d.prepare(map[string]int{"risk": 10, "greed": 1, "aggression": 9})
+	d.prepare(notebook.Character{Dials: map[string]int{"risk": 10, "greed": 1, "aggression": 9}})
 	if d.pick(buy) != buy.Options[0] {
 		t.Fatal("ignored changed dial")
 	}
 }
 
 func TestDailySkillAndPrivacy(t *testing.T) {
+	for _, tc := range []struct {
+		style, expected string
+		share           bool
+	}{{"bold", "bold", false}, {"persona", "Priority security", false}, {"persona", "Priority security", true}} {
+		t.Run(fmt.Sprintf("%s/share=%t", tc.style, tc.share), func(t *testing.T) {
+			checkDailyPlanner(t, tc.style, tc.expected, tc.share)
+		})
+	}
+}
+
+func checkDailyPlanner(t *testing.T, style, expected string, share bool) {
+	t.Helper()
 	b, p, o := seed(t)
 	o.Heal, o.Deterministic, o.Calls = false, false, 1
+	o.OmitPersona = !share
+	book, err := notebook.Open(p, o.Game, o.Character)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := book.ApplyProfile(strings.NewReader(`background="A former falconer"
+strategy="Press only a clear advantage"
+priority="security"
+habit="reserve"`), "PRIVATE-REASON"); err != nil {
+		t.Fatal(err)
+	}
+	if err := book.Record(notebook.Update{State: "PRIVATE-STATE", Issue: "PRIVATE-ISSUE"}); err != nil {
+		t.Fatal(err)
+	}
 	o.Character = ""
 	victory := panel("town", 8, 30, 8)
 	victory.Notice = "Victory over Robber! +10 gp"
@@ -61,29 +87,28 @@ func TestDailySkillAndPrivacy(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data, _ := io.ReadAll(r.Body)
 		text := string(data)
-		if !strings.Contains(text, "saved_hp") || strings.Contains(text, "saved_secret") || !strings.Contains(text, "stamina gauge") || !strings.Contains(text, "bold") || strings.Contains(text, "Traveller") || strings.Contains(text, "private transcript") {
+		if !strings.Contains(text, "saved_hp") || strings.Contains(text, "saved_secret") || !strings.Contains(text, "stamina gauge") || !strings.Contains(text, expected) || strings.Contains(text, "Traveller") || strings.Contains(text, "private transcript") {
 			t.Error("unscoped model input or missing guide and style")
+		}
+		if strings.Contains(text, "falconer") != share || strings.Contains(text, "Press only") != share || strings.Contains(text, "PRIVATE-") {
+			t.Error("wrong persona context")
 		}
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"0"}}]}`)
 	}))
 	defer srv.Close()
-	router, err := model.New(model.Config{Profiles: map[string]model.Profile{"local": {Endpoint: srv.URL, Model: "fixture", Timeout: "5s", ContextBytes: 4096, MaxTokens: 10, CallBudget: 1}}, Tasks: map[model.Task]string{model.Planning: "local"}})
+	router, err := model.New(model.Config{Profiles: map[string]model.Profile{"local": {Endpoint: srv.URL, Model: "fixture", Timeout: "5s", ContextBytes: 8192, MaxTokens: 10, CallBudget: 1}}, Tasks: map[model.Task]string{model.Planning: "local"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := Playtest(t.Context(), b, p, o, "bold", router)
+	r, err := Playtest(t.Context(), b, p, o, style, router)
 	if err != nil || r.Calls != 1 || !r.Console.Closed || b.keys != "AAA+AQ" || len(b.reports) != 1 {
 		t.Fatal(r, err, b.keys, b.reports)
 	}
 	raw, _ := json.Marshal(b.reports)
-	for _, s := range []string{"Traveller", "stamina", "gold", "bold", "HP", "private"} {
+	for _, s := range []string{"Traveller", "stamina", "gold", "bold", "HP", "private", "security", "PRIVATE-", "falconer", "Press only"} {
 		if strings.Contains(string(raw), s) {
 			t.Fatal("private report content", s)
 		}
-	}
-	book, err := notebook.Open(p, o.Game, "Traveller")
-	if err != nil {
-		t.Fatal(err)
 	}
 	n, err := book.Read()
 	if err != nil || len(n.Dials) != 5 || !strings.Contains(n.Recaps, "Victory") {
@@ -203,5 +228,31 @@ func TestDailyRollover(t *testing.T) {
 	r, err := Playtest(t.Context(), board, p, o, "persona", nil)
 	if err == nil || board.checks < 2 || !strings.Contains(r.Recap, "Board day changed") || !slices.Equal(b.inputs, []string{"2", "4"}) || !r.Console.Closed {
 		t.Fatal(r, err, board.checks, b.inputs)
+	}
+}
+
+func TestPersonaPreferences(t *testing.T) {
+	c := notebook.Character{Dials: map[string]int{"risk": 5, "greed": 5, "aggression": 5}, Priority: "growth", Habit: "none", LuckyNumber: 7}
+	buy := model.Turn{Options: []string{"buy one agricultural region", "save gold"}, Stats: map[string]int{"gold": 4500, "price": 1200, "regions": 15, "agricultural": 5, "food": 300}}
+	d := dailyPlay{style: "persona"}
+	d.prepare(c)
+	if d.pick(buy) != buy.Options[0] {
+		t.Fatal("expansionist skipped affordable land")
+	}
+	c.Priority = "wealth"
+	d.prepare(c)
+	if d.pick(buy) != buy.Options[1] {
+		t.Fatal("ignored wealth goal")
+	}
+	c.Priority, c.Habit = "growth", "reserve"
+	d.prepare(c)
+	if d.pick(buy) != buy.Options[1] {
+		t.Fatal("spent emergency reserve")
+	}
+	c.Habit = "lucky"
+	d.prepare(c)
+	step := model.Turn{Game: "the-realms", Options: []string{"east", "west", "north", "south"}}
+	if d.pick(step) != "north" {
+		t.Fatal("missed lucky route")
 	}
 }

@@ -22,7 +22,7 @@ import (
 )
 
 func init() {
-	register("init", "Set up a player profile and an optional LLM for hints", func(ctx context.Context, args []string) error {
+	register("init", "Set up a player profile and an optional LLM for hints and daily play", func(ctx context.Context, args []string) error {
 		return setup(ctx, args, os.Stdin, output(ctx).Writer)
 	})
 	register("skill", "Show the installed game guide and available player reads", showSkill)

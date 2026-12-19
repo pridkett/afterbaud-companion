@@ -153,7 +153,7 @@ func readSettings(path string) (settings, error) {
 	return s, nil
 }
 
-// SaveModel replaces the shared hints model without copying environment
+// SaveModel replaces the shared model for hints and daily play without copying environment
 // overrides or carrying a credential over to a different provider.
 func SaveModel(endpoint, api, name, key string) (string, error) {
 	path, err := Path()
