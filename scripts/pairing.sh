@@ -49,6 +49,7 @@ files = {str(bre/"cmd/bre/seed_test.go"): str(repo/"testdata/bre/seed_test.go")}
 PYTHON
     (cd "$bre" && go build -o "$root/bre-native" ./cmd/bre &&
         go test -overlay="$root/seed.json" -c -o "$root/seed" ./cmd/bre)
+    ln -s bre-native "$root/second-realm"
     export BRE_FIXTURE_DATA="$bre/internal/data/testdata/played/GAME.DAT"
 elif [ "${1:-}" = usurper ]; then
     usurper=${USURPER_DIR:-$doors/usurper}

@@ -50,9 +50,11 @@ type Task struct {
 }
 
 // Zero allows no consumption of the corresponding budget. Duration must
-// be positive. SpendMicros uses millionths of one configured currency unit.
+// be positive unless the caller explicitly relies on context cancellation.
+// SpendMicros uses millionths of one configured currency unit.
 type Limits struct {
 	Duration                time.Duration
+	UntilCanceled           bool
 	Turns, MinHealth, Calls int
 	Reserves                map[string]int
 	SpendMicros             int64
@@ -117,15 +119,22 @@ func New(task Task, local Actions, refresh Refresh) (*Run, error) {
 		return nil, ErrDenied
 	}
 	l := task.Limits
-	if l.Duration <= 0 || l.Turns < 0 || l.MinHealth < 0 || l.Calls < 0 || l.SpendMicros < 0 || !validResources(l.Reserves) {
-		return nil, errors.New("need a positive duration and nonnegative task limits")
+	if l.Duration < 0 || (l.Duration == 0) != l.UntilCanceled {
+		return nil, errors.New("choose a positive duration or run until canceled")
+	}
+	if l.Turns < 0 || l.MinHealth < 0 || l.Calls < 0 || l.SpendMicros < 0 || !validResources(l.Reserves) {
+		return nil, errors.New("need nonnegative task limits")
 	}
 	if l.AllowUnpricedInference && (l.SpendMicros != 0 || l.Calls == 0) {
 		return nil, errors.New("unpriced inference requires a call limit without a currency budget")
 	}
 	task.Allowed &= local
 	task.Limits.Reserves = maps.Clone(l.Reserves)
-	return &Run{task: task, refresh: refresh, deadline: time.Now().Add(l.Duration)}, nil
+	r := &Run{task: task, refresh: refresh}
+	if !l.UntilCanceled {
+		r.deadline = time.Now().Add(l.Duration)
+	}
+	return r, nil
 }
 
 func validResources(m map[string]int) bool {
@@ -147,8 +156,11 @@ func (r *Run) Dispatch(ctx context.Context, op Operation, send func(context.Cont
 		return ErrBusy
 	}
 	defer r.mu.Unlock()
-	ctx, cancel := context.WithDeadline(ctx, r.deadline)
-	defer cancel()
+	if !r.deadline.IsZero() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, r.deadline)
+		defer cancel()
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

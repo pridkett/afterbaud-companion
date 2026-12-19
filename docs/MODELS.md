@@ -189,7 +189,8 @@ To use the TOML credential at the same endpoint, set `key_ref` to
   to 120 characters and summaries must fit in 240 UTF-8 bytes.
 - One run shares a call budget across tasks using the same named profile.
   Failed attempts, timeouts and discarded answers count. A restart resets
-  the counter. Daily play defaults to 32 calls across all games in the run.
+  the counter. Daily play has no default call cap. Set `play --all --calls N`
+  to limit planning requests across all games in a run.
   Default hints have no call cap. Set `listen -limit N` or a named profile budget to cap requests. Waiting costs
   zero model calls.
 - Planning accepts only an index into the supplied list. Chat returns a

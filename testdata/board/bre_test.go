@@ -251,7 +251,11 @@ wait-exit
 
 func seedRealm(t *testing.T, f *fixtureBoard) {
 	t.Helper()
-	dir := f.game.Directory
+	seedRealmAt(t, f, f.game.Directory)
+}
+
+func seedRealmAt(t *testing.T, f *fixtureBoard, dir string) {
+	t.Helper()
 	seed := exec.CommandContext(t.Context(), filepath.Join(os.Getenv("FIXTURE_BIN"), "seed"), "-test.run=^TestPrepareBREWorld$")
 	seed.Env = append(os.Environ(), "BRE_FIXTURE_WORLD="+dir, fmt.Sprintf("BRE_FIXTURE_ACCOUNT=%s:%d", f.boardID, f.player))
 	if out, err := seed.CombinedOutput(); err != nil {
@@ -308,5 +312,47 @@ func TestBREYearDailyStyle(t *testing.T) {
 	after, err := f.companion(t, "", "notebook", "persona", "--character", "Example").CombinedOutput()
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatal("daily play or temporary style changed the character profile")
+	}
+}
+
+// The second realm must keep playing after the batch crosses 32 requests.
+func TestBREYearAllTurns(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		args  []string
+		calls int32
+		want  []string
+	}{
+		{"all", nil, 36, []string{"18 completed objectives", "18 completed objectives"}},
+		{"explicit cap", []string{"--calls", "10"}, 10, []string{"8 completed objectives", "2 completed objectives", "Planning limit reached."}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.args == nil {
+				t.Setenv("BRE_FIXTURE_LONG_DAY", "1")
+			}
+			f := newFixtureGames(t, []string{"bre-native", "second-realm"}, nil)
+			for _, game := range f.games {
+				seedRealmAt(t, f, game.Directory)
+			}
+			f.setup(t, "second-realm")
+			var calls atomic.Int32
+			planner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				fmt.Fprint(w, `{"choices":[{"message":{"content":"1"}}]}`)
+			}))
+			defer planner.Close()
+			args := append([]string{"play", "--all"}, tc.args...)
+			out, err := f.companion(t, planner.URL, args...).CombinedOutput()
+			if err != nil || calls.Load() != tc.calls || bytes.Count(out, []byte("checkout verified")) != 2 || f.reports.Load() != 2 {
+				t.Fatalf("daily play: %v, %d calls, %d reports: %s", err, calls.Load(), f.reports.Load(), strings.ReplaceAll(string(out), f.token, "[redacted]"))
+			}
+			remaining := string(out)
+			for _, want := range tc.want {
+				var found bool
+				if _, remaining, found = strings.Cut(remaining, want); !found {
+					t.Fatalf("missing %q in %s", want, strings.ReplaceAll(string(out), f.token, "[redacted]"))
+				}
+			}
+		})
 	}
 }

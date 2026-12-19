@@ -263,7 +263,7 @@ func (r *Router) Describe(task Task) (string, error) {
 	if r.Remaining(task) < 0 {
 		budget = "No call limit"
 		if task == Planning {
-			budget = "Daily play uses --calls (default 32)"
+			budget = "Daily play has no call cap unless you set --calls"
 		}
 	}
 	return fmt.Sprintf("%s via %s (%s, %s) at %s, %s. %s. Live input includes %s.", task, p.name, p.Model, p.API, p.Endpoint, auth, budget, fields), nil

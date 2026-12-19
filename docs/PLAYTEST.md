@@ -71,9 +71,10 @@ published guide with `afterbaud-companion skill --game bre-native`.
   `COMPANION_MODELS`. An explicit [model file](MODELS.md) must assign
   a `planning` model. Inspect your settings with `model show --task planning`.
 
-**Model calls may cost money.** The default is up to 32 requests across the
-entire invocation, including all games in `--all`, with no currency cap.
-Use `--calls N` to change the limit. A named model's own budget also applies.
+**Model calls may cost money.** Daily play has no default request or
+currency cap. The model can make multiple decisions per game turn.
+Set `--calls N` to cap requests across the entire run, including all games
+in `--all`. A named model's own `call_budget` still applies.
 To limit spending, supply an upper bound per call with `--call-micros` and
 a total with `--spend-micros`, both in millionths of your currency. Companion
 uses your estimates. Use `--call-micros 0` only for a free model.
@@ -91,10 +92,14 @@ uses your estimates. Use `--call-micros 0` only for a free model.
 | Kitty Planets | Survey the simultaneous turn. Leave drafting and submission to the player. |
 | Exultimate and unsupported workers | Report a blocked visit when possible. Exultimate needs separate registration permission. |
 
-A visit stops at exhaustion, a change of board day, an unsafe or unexpected
-state, or a budget limit. Defaults are 480 turns or combat choices and three
-minutes **per game**. Set `--turns`, `--duration` and `--retreat-hp` to adjust
-limits. The visit can end with turns left. A normal limit is a pause. A failed
+Daily play follows each game's remaining turns without a default timer or
+turn cap. For example, `play --all --turns 10 --duration 5m` limits each
+game to ten turns or combat choices and five minutes. Individual requests
+still time out and each console encounter has a step limit.
+
+A visit can end with turns left if the counter stalls, the board day changes,
+health reaches the retreat threshold (`--retreat-hp`), safe moves run out
+or a budget is exhausted. A normal limit is a pause. A failed
 visit returns an error, and an unresolved write stops the batch. Inspect the
 journal before playing again. No automatic character registration, messaging
 or player attacks are authorized. For a single objective or explicit orders,

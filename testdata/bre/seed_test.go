@@ -29,8 +29,11 @@ func TestPrepareBREWorld(t *testing.T) {
 	g.Status.LastMaint.Set(today)
 	g.Status.ProtectionTurns = 20
 	g.Status.TurnsPerDay = 8
+	if os.Getenv("BRE_FIXTURE_LONG_DAY") == "1" {
+		g.Status.TurnsPerDay = 18
+	}
 	for i := range g.Empires {
-		g.Empires[i].Clear(8, today)
+		g.Empires[i].Clear(g.Status.TurnsPerDay, today)
 	}
 	e := g.Empire('A')
 	e.SetName("Example")

@@ -40,6 +40,7 @@ func TestInvalidTask(t *testing.T) {
 		func(t *Task) { t.Allowed = 0 },
 		func(t *Task) { t.Allowed |= 1 << 15 },
 		func(t *Task) { t.Limits.Duration = 0 },
+		func(t *Task) { t.Limits.UntilCanceled = true },
 		func(t *Task) { t.Limits.Calls = -1 },
 		func(t *Task) { t.Limits.Turns = -1 },
 		func(t *Task) { t.Limits.MinHealth = -1 },
@@ -186,4 +187,24 @@ func TestInferenceByCalls(t *testing.T) {
 	check(t, r, Operation{Action: Infer, Cost: Cost{Turns: 1}}, ErrCost)
 	check(t, r, Operation{Action: Infer}, nil)
 	check(t, r, Operation{Action: Infer}, ErrLimit)
+}
+
+func TestRunUntilCanceled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		task, a := example()
+		task.Limits.Duration, task.Limits.UntilCanceled = 0, true
+		r := start(t, task, all, &a)
+		time.Sleep(4 * time.Minute)
+		op := Operation{Action: Play, Cost: Cost{Known: true, Turns: 1}}
+		check(t, r, op, nil)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		err := r.Dispatch(ctx, op, func(context.Context) error {
+			t.Fatal("dispatched after cancellation")
+			return nil
+		})
+		if !errors.Is(err, context.Canceled) || r.TurnsLeft() != 1 {
+			t.Fatal(err, r.TurnsLeft())
+		}
+	})
 }

@@ -5,9 +5,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"afterbaud-companion/internal/console"
 	"afterbaud-companion/internal/journal"
@@ -34,6 +36,35 @@ func dailyGames(games []string, name string, all bool) ([]string, error) {
 	return []string{id}, nil
 }
 
+// Daily play follows the game's counter. Give the existing decreasing
+// policy counters their full range unless the player sets a smaller budget.
+// Keep the single-objective defaults used by Night Shift separate.
+func dailyDefaults(flags *options, o *shift.Options) error {
+	file, buy := true, true
+	calls, turns := math.MaxInt, math.MaxInt
+	var duration time.Duration
+	flags.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "calls":
+			calls = o.Calls
+		case "turns":
+			turns = o.Turns
+		case "duration":
+			duration = o.Duration
+		case "file":
+			file = o.File
+		case "buy-region":
+			buy = o.BuyRegion
+		}
+	})
+	if turns < 1 || o.Duration <= 0 || o.RetreatHP < 0 || calls < 0 || o.SpendMicros < 0 {
+		return errors.New("invalid playtest budget")
+	}
+	o.File, o.BuyRegion = file, buy
+	o.Calls, o.Turns, o.Duration = calls, turns, duration
+	return nil
+}
+
 // Only an entirely unconfigured model may default to local play. Never
 // substitute a different strategy or provider for a broken configuration.
 func dailyPlanner(flags *options, opts *shift.Options) (*model.Router, error) {
@@ -54,7 +85,7 @@ func dailyPlanner(flags *options, opts *shift.Options) (*model.Router, error) {
 		}
 	})
 	if spend && !priced || priced && (opts.CallMicros < 0 || opts.CallMicros > opts.SpendMicros) {
-		return nil, errors.New("set a nonnegative --call-micros and sufficient --spend-micros, or omit both to limit calls only")
+		return nil, errors.New("set a nonnegative --call-micros and sufficient --spend-micros, or omit both to skip the currency cap")
 	}
 	router, err := model.Load(flags.models)
 	if errors.Is(err, model.ErrNoModel) && !priced {
@@ -92,9 +123,6 @@ func playtest(ctx context.Context, flags *options, name string, opts shift.Optio
 	}
 	if !shift.ValidStyle(flags.style) {
 		return errors.New("choose --style persona, cautious, bold or merchant")
-	}
-	if opts.Turns < 1 || opts.Turns > 480 || opts.Duration <= 0 || opts.RetreatHP < 0 || opts.Calls < 0 || opts.SpendMicros < 0 {
-		return errors.New("invalid playtest budget")
 	}
 	p, err := profile.Load(flags.profile)
 	if err != nil {

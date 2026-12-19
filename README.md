@@ -228,8 +228,11 @@ afterbaud-companion play --all
 
 Both commands use the model saved during setup. It receives the game guide,
 legal choices and the current character's [personality and play strategy](docs/NOTEBOOK.md#create-a-character-profile).
-Model calls may incur charges. The default limit is 32 calls across the run
-with no currency cap. Use `--share-persona=false` to omit the story or
+Daily play follows each game's remaining turns while safe moves are available.
+Model calls may incur charges. By default there is no call, time or currency
+cap. Set `--calls N` for a shared request limit or `--turns N` and `--duration`
+for per-game limits. Any named model's own budget still applies.
+Use `--share-persona=false` to omit the story or
 `--deterministic` for local play. Local play is automatic without a model.
 Afterbaud reports exclude the personality and story.
 

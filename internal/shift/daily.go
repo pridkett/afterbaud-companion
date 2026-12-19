@@ -27,8 +27,11 @@ func Playtest(ctx context.Context, b PlaytestBoard, p profile.Profile, o Options
 	if board != p.BoardID || account != p.AccountID || !slices.Contains(p.Games, o.Game) || !ValidStyle(style) || o.Create || o.Resume || o.Heal || o.Trade.Enabled || o.HoldShip != 0 || o.FoodPlanetCredits != 0 {
 		return Result{}, policy.ErrDenied
 	}
-	ctx, cancel := context.WithTimeout(ctx, o.Duration)
-	defer cancel()
+	if o.Duration > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, o.Duration)
+		defer cancel()
+	}
 	history, err := b.CheckIn(ctx, o.Game)
 	if err != nil {
 		return Result{}, err
@@ -92,7 +95,9 @@ func (s *session) playDay(ctx context.Context, log *journal.Journal, family stri
 	var total console.Result
 	limit := s.opts.Turns
 	for i := 0; i < limit; i++ {
-		s.opts.Turns = s.run.TurnsLeft()
+		// Console adapters add menu steps to this allowance. Bound one
+		// encounter to fit the 512-step console guard, never the whole day.
+		s.opts.Turns = min(480, s.run.TurnsLeft())
 		if i > 0 {
 			day, err := s.board.BoardDay(ctx, s.opts.Game)
 			if err != nil || day != s.opts.BoardDay || ctx.Err() != nil {
