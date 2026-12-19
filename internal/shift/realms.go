@@ -259,13 +259,26 @@ func exploreRealms(ctx context.Context, s *session, b structured.Board, log *jou
 				s.result.Recap = fmt.Sprintf("Explored one hex for %d movement. %d remaining.", chosen.Cost, *state.Turns)
 				s.next = fmt.Sprintf("Review the map at (%d, %d) before choosing the next route.", chosen.At.Q, chosen.At.R)
 			case view.Location.Interior != "":
+				if s.opts.daily != nil {
+					s.opts.daily.stop = true
+				}
 				s.result.Recap = "Stopped inside an encounter."
 				s.next = "Resolve the encounter before resuming overland travel."
 			case *state.Turns == 0:
+				if s.opts.daily != nil {
+					s.opts.daily.stop = true
+				}
 				s.result.Recap = "No movement left."
 				s.next = "Return after the next board rollover."
 			default:
-				choices := view.choices(s.opts.Turns)
+				choices := view.choices(s.run.TurnsLeft())
+				if d := s.opts.daily; d != nil {
+					d.visited[*view.Location.Hex.At] = true
+					choices = slices.DeleteFunc(choices, func(tile realmsTile) bool { return d.visited[*tile.At] })
+					if len(choices) == 0 {
+						d.stop = true
+					}
+				}
 				if len(choices) == 0 {
 					s.result.Recap = "No safe adjacent step within budget."
 					s.next = "Inspect the map and movement allowance before traveling."

@@ -22,13 +22,15 @@ type Problem struct {
 // Visit belongs to one game session. Only use operator-supplied public
 // software identifiers for Harness and Model. Leave unknown fields empty.
 type Visit struct {
-	Day      string    `json:"day,omitempty"`
-	Game     string    `json:"game"`
-	Status   string    `json:"status"`
-	Turns    *int      `json:"turns_remaining,omitempty"`
-	Harness  string    `json:"harness,omitempty"`
-	Model    string    `json:"model,omitempty"`
-	Problems []Problem `json:"problems,omitempty"`
+	Stop       string    `json:"stop,omitempty"`
+	Objectives *int      `json:"objectives,omitempty"`
+	Day        string    `json:"day,omitempty"`
+	Game       string    `json:"game"`
+	Status     string    `json:"status"`
+	Turns      *int      `json:"turns_remaining,omitempty"`
+	Harness    string    `json:"harness,omitempty"`
+	Model      string    `json:"model,omitempty"`
+	Problems   []Problem `json:"problems,omitempty"`
 }
 
 // Restrict observations to known public facts. Adding an adapter may add
@@ -37,7 +39,7 @@ var (
 	tools    = strings.Fields("afterbaud_game_presence afterbaud_list_games afterbaud_get_permissions open_console console_input console_view close_console status action")
 	actions  = []string{"check access", "check seat", "open console", "read state", "send input", "submit action", "request image", "save", "close console"}
 	expected = []string{"access decision", "seat availability", "ready prompt", "current state", "input accepted", "action receipt", "image", "save confirmed", "seat released"}
-	observed = []string{"access denied", "seat busy", "world_busy", "missing tool", "schema mismatch", "stale step", "stale revision", "unexpected prompt", "unexpected confirmation", "ignored input", "repeated refusal", "missing instructions", "incomplete reply", "oversized reply", "no receipt", "timeout", "HTTP 429", "HTTP 503", "HTTP 529", "unknown error"}
+	observed = []string{"access denied", "seat busy", "world_busy", "missing tool", "schema mismatch", "stale step", "stale revision", "unexpected prompt", "unexpected confirmation", "ignored input", "repeated refusal", "missing instructions", "incomplete reply", "oversized reply", "no receipt", "receipt after retry", "unchanged turn counter", "timeout", "HTTP 429", "HTTP 503", "HTTP 529", "unknown error"}
 )
 
 func (p Problem) validate() error {
@@ -113,6 +115,19 @@ func (v Visit) Build(remaining int) (Plan, error) {
 		c.Turns = &n
 	}
 	c.Summary = "Playtest " + v.Status + "."
+	switch v.Stop {
+	case "":
+	case "Player grant unavailable.", "No compatible existing-character playtest.", "Game guide unavailable.", "Check the existing character and seat.", "Daily allowance exhausted.", "Reached a limit or no safe move remained.", "No confirmed playable objective.":
+		c.Summary += " " + v.Stop
+	default:
+		return Plan{}, errors.New("unrecognized playtest stop reason")
+	}
+	if v.Objectives != nil {
+		if *v.Objectives < 0 || *v.Objectives > 480 {
+			return Plan{}, errors.New("invalid objective count")
+		}
+		c.Summary += fmt.Sprintf(" Completed %d objectives.", *v.Objectives)
+	}
 	if err := c.Validate(); err != nil {
 		return Plan{}, err
 	}

@@ -135,6 +135,9 @@ func (h *hunt) decide(ctx context.Context, f console.Frame) console.Decision {
 }
 
 func (h *hunt) finish() console.Decision {
+	if d := h.opts.daily; d != nil && h.phase != "return" {
+		d.stop = true
+	}
 	h.result.Status = "finished"
 	h.next = "Check health and remaining fights before the next search."
 	done := h.stop("At the Town Square.")

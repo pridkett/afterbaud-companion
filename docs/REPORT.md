@@ -104,7 +104,7 @@ as a playtester. Unrecognized labels fail closed without echoing input.
 | tool | afterbaud_game_presence, afterbaud_list_games, afterbaud_get_permissions, open_console, console_input, console_view, close_console, status, action |
 | action | check access, check seat, open console, read state, send input, submit action, request image, save, close console |
 | expected | access decision, seat availability, ready prompt, current state, input accepted, action receipt, image, save confirmed, seat released |
-| observed | access denied, seat busy, world_busy, missing tool, schema mismatch, stale step, stale revision, unexpected prompt, unexpected confirmation, ignored input, repeated refusal, missing instructions, incomplete reply, oversized reply, no receipt, timeout, HTTP 429, HTTP 503, HTTP 529, unknown error |
+| observed | access denied, seat busy, world_busy, missing tool, schema mismatch, stale step, stale revision, unexpected prompt, unexpected confirmation, ignored input, repeated refusal, missing instructions, incomplete reply, oversized reply, no receipt, receipt after retry, unchanged turn counter, timeout, HTTP 429, HTTP 503, HTTP 529, unknown error |
 
 Use unprefixed game operations. Add reviewed labels when an adapter needs
 more detail. Supply up to 30 confirmed board dates in `previous` for the

@@ -210,3 +210,10 @@ func (l Limits) canAfford(c Cost, a Authority) bool {
 	}
 	return true
 }
+
+// TurnsLeft is the unreserved allowance for the remainder of this task.
+func (r *Run) TurnsLeft() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.task.Limits.Turns
+}

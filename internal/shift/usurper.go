@@ -184,6 +184,11 @@ func (v *dungeonVisit) decide(ctx context.Context, f console.Frame) console.Deci
 		return v.fight(ctx, p)
 	}
 	if v.phase == "town" {
+		if v.opts.daily != nil && (p.Fights == 0 || p.HP <= v.opts.RetreatHP) {
+			v.opts.daily.stop = true
+			v.result.Status = "finished"
+			return console.Decision{Stop: true, Turns: &p.Fights}
+		}
 		if p.Level >= 100 || p.Floor > p.Level || p.Fights == 0 || p.HP <= v.opts.RetreatHP {
 			return v.stop("check floor, remaining fights and health before entering")
 		}

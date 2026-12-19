@@ -73,6 +73,7 @@ type Result struct {
 	// a closed seat need not have needed a close_console call.
 	OpenReady, InputReady, CloseAck      bool
 	InputAttempted, StateRead, ActionAck bool
+	RecoveredInput                       bool // A missing or pending reply required an acknowledged replay.
 }
 
 const (

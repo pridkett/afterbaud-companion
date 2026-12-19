@@ -39,6 +39,11 @@ func TestUsurperCLI(t *testing.T) {
 	if msg, err := play("Stranger"); err == nil || !strings.Contains(msg, "character name mismatch") || !strings.Contains(msg, "0 steps") {
 		t.Fatalf("accepted different character: %s", msg)
 	}
+	out, _ := f.companion(t, "", "play", "Usurper", "--style", "cautious", "--turns", "12").CombinedOutput()
+	daily := strings.ReplaceAll(string(out), f.token, "[redacted]")
+	if !strings.Contains(daily, "checkout verified") || !strings.Contains(daily, "HP ") || f.reports.Load() != 2 || f.app.GamePresenceFor(f.game.ID, f.player).Self.Console {
+		t.Fatalf("daily dungeon: %s", daily)
+	}
 }
 
 func TestUsurperTerminal(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 
 	"afterbaud-companion/internal/console"
 	"afterbaud-companion/internal/model"
@@ -57,7 +58,7 @@ type colonization struct {
 
 func solarRealms(s *session) console.Options {
 	c := &colonization{session: s, expect: "system_menu"}
-	return console.Options{Open: policy.Operation{Cost: policy.Cost{Known: true}}, MaxSteps: 24, Decide: c.decide}
+	return console.Options{Open: policy.Operation{Cost: policy.Cost{Known: true}}, MaxSteps: 64, Decide: c.decide}
 }
 
 func (c *colonization) finish(summary string) console.Decision {
@@ -75,6 +76,9 @@ func (c *colonization) decide(ctx context.Context, f console.Frame) console.Deci
 	}
 	if f.Prompt == "pause" {
 		return key("\n", c.expect)
+	}
+	if c.expect == "daily" {
+		return c.dailyTurn(ctx, f)
 	}
 	var v sreView
 	if json.Unmarshal(f.State, &v) != nil || v.Galaxy != c.opts.Galaxy {
@@ -98,6 +102,20 @@ func (c *colonization) decide(ctx context.Context, f console.Frame) console.Deci
 		}
 		c.credits, c.planets, c.turns = *v.Credits, *v.Planets, v.Turns
 		c.result.Recap = fmt.Sprintf("Phase %d, %d credits, %d planets, net colonized %d.", *v.Phase, c.credits, c.planets, *v.Net)
+		if d := c.opts.daily; d != nil {
+			if *v.Phase != 0 {
+				c.result.Recap += " Inspect the unfinished year first."
+				return console.Decision{Stop: true, Turns: c.turns}
+			}
+			if *c.turns == 0 {
+				d.stop = true
+				return c.finish("No turns left.")
+			}
+			c.result.Status = "paused"
+			order := key("4", "daily")
+			order.Op.Cost.Turns = 1
+			return order
+		}
 		if *v.Phase != 11 {
 			return c.finish("Outside the spending phase. No order.")
 		}
@@ -178,3 +196,63 @@ func (c *colonization) decide(ctx context.Context, f console.Frame) console.Deci
 	}
 	return unexpected
 }
+
+// Play a fresh SRE year. The new-turn counter excludes an unfinished
+// turn, so do not treat a saved phase as another authorized year.
+func (c *colonization) dailyTurn(ctx context.Context, f console.Frame) console.Decision {
+	key := func(k string) console.Decision {
+		return console.Decision{Keys: k, Op: policy.Operation{Action: policy.Play, Cost: policy.Cost{Known: true}}}
+	}
+	var v sreView
+	switch f.Prompt {
+	case "galaxy_menu":
+		if json.Unmarshal(f.State, &v) != nil || v.Empire != c.opts.Character || v.Galaxy != c.opts.Galaxy || v.Turns == nil || *v.Turns != *c.turns-1 || v.Phase == nil || *v.Phase != 0 || v.Progress == nil || *v.Progress {
+			return console.Decision{}
+		}
+		c.turns = v.Turns
+		c.result.Recap = fmt.Sprintf("SRE year confirmed. %d turns left.", *v.Turns)
+		return c.finish("Returned to the galaxy menu.")
+	case "diplomacy", "covert", "bank":
+		return key("Q")
+	case "lottery_daily", "attack_message", "donate", "continue":
+		return key("N")
+	case "deposit":
+		choices := []string{"deposit remaining funds", "keep credits on hand"}
+		choice, err := c.choose(ctx, model.Turn{Game: c.opts.Game, Goal: "Balance savings against next year's upkeep.", Options: choices})
+		if err != nil {
+			c.result.Recap += " Planning unavailable."
+			return console.Decision{Stop: true}
+		}
+		if choice == choices[0] {
+			return key("Y")
+		}
+		return key("N")
+	case "pay_upkeep":
+		if json.Unmarshal(f.State, &v) == nil && v.Credits != nil && f.Required != nil && *f.Required >= 0 && *f.Required <= *v.Credits {
+			return key("Y")
+		}
+	case "upkeep_amount", "feed_people", "feed_army":
+		if f.Default != nil && f.Required != nil && *f.Default == *f.Required && *f.Required >= 0 {
+			return key("\n")
+		}
+	case "food_market":
+		return key("C")
+	case "government_spending":
+		if json.Unmarshal(f.State, &v) != nil || v.Galaxy != c.opts.Galaxy || v.Empire != c.opts.Character || v.Phase == nil || *v.Phase != 11 {
+			return console.Decision{}
+		}
+		if v.row("Q", "Quit") != nil {
+			return key("Q")
+		}
+		return key("\n")
+	default:
+		// This particular yes/no prompt has no named wire ID. Require the
+		// complete numeric expense line and the exact final question.
+		if f.Prompt == fmt.Sprintf("input_step_%d", f.Step) && bankOffer.MatchString(f.Text) {
+			return key("N")
+		}
+	}
+	return console.Decision{}
+}
+
+var bankOffer = regexp.MustCompile(`(?m)(?:^|\n)Your empire requires [0-9,]+ credits this year\.  You have [0-9,]+ credits\.\r?\nDo you wish to visit the bank\?  \[y/N\]\z`)

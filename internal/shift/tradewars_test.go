@@ -20,7 +20,7 @@ type marketBoard struct {
 	cargo                                []int
 	actions                              []string
 	port                                 any
-	danger, scanner, changed             bool
+	danger, scanner, changed, survey     bool
 }
 
 func (b *marketBoard) Presence(context.Context, string) (link.Seats, error) {
@@ -63,6 +63,9 @@ func (b *marketBoard) StructuredCall(_ context.Context, _ string, tool string, a
 	case "scan_sector":
 		return send(obj{"sector": b.sector, "warps": []int{84}, "market": obj{"port_directions": "BSB", "available": []int{10, 10, 10}}})
 	case "plot_course":
+		if b.survey {
+			return send(obj{"origin": 218, "destination": 84, "turns": 3, "hops": []int{84}})
+		}
 		return send(obj{"origin": 218, "destination": 124, "turns": 6, "hops": []int{84, 124}})
 	case "get_ship":
 	default:
@@ -80,6 +83,13 @@ func (b *marketBoard) StructuredCall(_ context.Context, _ string, tool string, a
 		b.turns--
 		receipt["scan"] = []obj{{"sector": 84, "danger": false}}
 	case "autopilot":
+		if b.survey {
+			b.sector = 84
+			b.turns -= 3
+			receipt["flight"] = obj{"destination": 84, "visited": []int{84}, "turns_spent": 3, "stop": "arrived"}
+			receipt["arrival"] = obj{"sector": 84}
+			break
+		}
 		if !b.danger {
 			b.t.Fatal("unexpected flight")
 		}

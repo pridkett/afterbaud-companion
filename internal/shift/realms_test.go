@@ -49,6 +49,9 @@ func (b *realmsFixture) StructuredCall(ctx context.Context, game, tool string, r
 	const after = `{"remaining_movement":94,"location":{"revision":9,"hex":{"at":` + fresh + `}}}`
 	switch tool {
 	case "list_players":
+		if b.scenario == "daily" {
+			return encode(`{"rulers":[{"id":"ruler:exact","occupied":false}]}`)
+		}
 		if args["after"] == "" {
 			return encode(`{"rulers":[{"name":"ruler:exact","id":"ruler:other","occupied":false}],"next":"second"}`)
 		}
