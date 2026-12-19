@@ -10,12 +10,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"afterbaud-companion/internal/config"
 	"afterbaud-companion/internal/deck"
 	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/model"
 	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/service"
 	"afterbaud-companion/internal/shift"
+	"golang.org/x/term"
 )
 
 // Return the terminal to normal line input while running the same commands
@@ -24,6 +26,9 @@ func home(ctx context.Context) error {
 	out := output(ctx)
 	ui := setupUI{display: out, in: os.Stdin}
 	selected := "default"
+	// Only try once per configured profile. Stopping or detaching a helper
+	// must not trigger a restart when the dashboard refreshes.
+	visited := make(map[string]bool)
 	for ctx.Err() == nil {
 		names, err := profile.Names()
 		if err != nil {
@@ -54,7 +59,19 @@ func home(ctx context.Context) error {
 				}
 			}
 		}
-		action, err := homeScreen(ctx, h, p)
+		var action string
+		if !visited[selected] && len(h.Games) > 0 && h.Model != "" && term.IsTerminal(int(os.Stdin.Fd())) {
+			visited[selected] = true
+			cfg, e := config.Load()
+			if e != nil {
+				h.ModelProblem = e.Error()
+			} else if cfg.AutoListen && inspectHelper(ctx, selected).State == "stopped" {
+				action = "start"
+			}
+		}
+		if action == "" {
+			action, err = homeScreen(ctx, h, p)
+		}
 		if err != nil || action == "" {
 			return err
 		}

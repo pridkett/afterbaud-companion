@@ -5,11 +5,12 @@ A player-run Go program for getting help inside a door game, delegating a shift 
 [Install or build locally](docs/RELEASE.md) · [Games and controls](docs/GAMES.md) · [Product design and rollout](docs/DESIGN.md) · [Board and game protocol](docs/PROTOCOL.md) · [Checks and limitations](docs/CHECKS.md)
 
 Run `./afterbaud-companion` after `go build`, or `companion` if installed.
-Set up your first profile, then press **Enter** once to listen across its
-enabled games. Leave the dashboard open when you switch games. Press **A**
-to [ask a question across games](#ask-across-games).
+Once you set up a profile, games and a hints model, Companion automatically
+listens across enabled games whenever you open it. Leave the dashboard open
+when you switch games. Press **A** to [ask a question across games](#ask-across-games)
+or **S** then **Y** to stop listening.
 
-![Player dashboard with a saved profile ready to start](docs/home.png)
+![Player dashboard listening for all enabled games](docs/home.png)
 
 | Command | What works here |
 | --- | --- |
@@ -136,6 +137,9 @@ An explicitly selected file must exist. Only `config init --force` replaces
 existing settings with a fresh template.
 
 ```toml
+[dashboard]
+auto_listen = true
+
 [board]
 url = "http://127.0.0.1:8080/mcp"
 token = "replace-with-your-player-key"
@@ -147,8 +151,12 @@ name = "your-installed-model-id"
 # key = "replace-with-your-model-key"  # omit for keyless inference
 ```
 
+Set `auto_listen = false` under `[dashboard]` to wait for **Enter** on
+launch. This preference only affects the interactive launcher. The explicit
+`run` command always starts the helper and `dashboard` only attaches.
+
 The model section is optional for discovery. Run `./bin/companion config` to
-check where each default comes from without printing values, then run
+check the listening preference and setting sources without printing credentials, then run
 `./bin/companion scan`.
 
 **Credentials are plaintext.** The template is created with mode `0600` in

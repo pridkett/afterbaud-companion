@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"afterbaud-companion/internal/config"
 	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/service"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -25,6 +26,7 @@ func TestHomeTerminal(t *testing.T) {
 	}
 	root := t.TempDir()
 	t.Setenv("HOME", root)
+	t.Setenv("COMPANION_CONFIG", "")
 	t.Setenv("XDG_CONFIG_HOME", root)
 	t.Setenv("AFTERBAUD_MCP_TOKEN", "first-key")
 	var starts, leaves, calls atomic.Int32
@@ -89,6 +91,11 @@ type 1
 keys enter
 wait Provider:
 keys enter
+wait Listening for Exultimate
+expect available
+keys s
+wait Confirm
+keys y
 wait Listen for this game
 expect home
 expect local-hints
@@ -131,7 +138,7 @@ wait Listening for Exultimate
 keys q
 wait-exit
 `)
-	if starts.Load() != 3 || leaves.Load() != 3 || calls.Load() != 1 {
+	if starts.Load() != 4 || leaves.Load() != 4 || calls.Load() != 1 {
 		t.Fatal("unexpected registrations, departures or model calls", starts.Load(), leaves.Load(), calls.Load())
 	}
 	if state, err := service.Control(ctx, "home", "status"); err != nil || state != "stopped" {
@@ -147,9 +154,7 @@ wait-exit
 		t.Fatal(err)
 	}
 	multi.Store(true)
-	exercise(`wait Listen for all games
-keys enter
-wait Listening for all enabled games
+	exercise(`wait Listening for all enabled games
 keys a
 wait Question (Enter to cancel)
 type What can I play?
@@ -161,7 +166,7 @@ wait Listening for all enabled games
 keys q
 wait-exit
 `)
-	if starts.Load() != 4 || leaves.Load() != 4 || calls.Load() != 2 {
+	if starts.Load() != 5 || leaves.Load() != 5 || calls.Load() != 2 {
 		t.Fatal("question restarted the helper or used unexpected calls", starts.Load(), leaves.Load(), calls.Load())
 	}
 	exercise(`wait CHOOSE A PROFILE
@@ -179,6 +184,28 @@ keys enter
 wait No pending action.
 wait-exit
 `, "journal", "--character", "Fir")
+	path, err := config.Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Init(path, false); err != nil {
+		t.Fatal(err)
+	}
+	setAutoListen := func(enabled bool) {
+		t.Helper()
+		data := fmt.Sprintf("[dashboard]\nauto_listen = %t\n", enabled)
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setAutoListen(false)
+	exercise(`wait Listen for all games
+keys enter
+wait Listening for all enabled games
+keys q
+wait-exit
+`)
+	setAutoListen(true)
 	ready := make(chan bool, 1)
 	done := make(chan error, 1)
 	go func() {
@@ -190,8 +217,12 @@ wait-exit
 		})
 	}()
 	await(t, ready)
-	exercise(`wait Listen for all games
+	exercise(`wait Listening for all enabled games
 expect default
+keys s
+wait Confirm
+keys y
+wait Listen for all games
 keys b
 wait Helper keeps running
 expect home

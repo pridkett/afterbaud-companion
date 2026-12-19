@@ -44,7 +44,7 @@ func modelCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if task == model.Hints && flags.models == "" {
-		out.line("", "Run "+companionCommand()+" and press Enter to set up or start your helper.", 2, false)
+		out.line("", "Run "+companionCommand()+" to open the dashboard. Listening starts automatically by default.", 2, false)
 	}
 	return nil
 }

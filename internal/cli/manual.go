@@ -81,7 +81,7 @@ var pages = map[string]page{
 	},
 	"config": {
 		"[init | path]",
-		"Show which defaults come from the environment or TOML without printing values. Nonempty environment variables override settings. Saved player and model profiles keep their own endpoints and credential references.",
+		"Show the dashboard listening preference and where board and model settings come from without printing credentials. Nonempty environment variables override settings. Saved player and model profiles keep their own endpoints and credential references.",
 		[]string{"config init", "config path", "config"},
 	},
 	"config init": {

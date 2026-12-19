@@ -31,13 +31,18 @@ func dashboardCommand(ctx context.Context, args []string) error {
 	return err
 }
 
-func dashboardView(ctx context.Context, name string, p profile.Profile, pinned string) deck.Player {
+func inspectHelper(ctx context.Context, name string) service.Snapshot {
 	read, cancel := context.WithTimeout(ctx, 600*time.Millisecond)
 	defer cancel()
 	helper, err := service.Inspect(read, name)
 	if err != nil {
-		helper = service.Snapshot{State: "unreachable"}
+		return service.Snapshot{State: "unreachable"}
 	}
+	return helper
+}
+
+func dashboardView(ctx context.Context, name string, p profile.Profile, pinned string) deck.Player {
+	helper := inspectHelper(ctx, name)
 	status, err := night.Snapshot(p)
 	view := project(p, status, pinned)
 	view.Helper = helper
