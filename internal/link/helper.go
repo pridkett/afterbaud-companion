@@ -22,11 +22,13 @@ const (
 var errLegacy = errors.New("board lacks private companion tools. Use listen explicitly for Exultimate or Kitty Planets tips")
 
 type Helper struct {
-	Profile profile.Profile
-	Name    string
-	Model   *model.Router
-	gate    retryGate
-	OnReply func(string)
+	Profile    profile.Profile
+	Name       string
+	Model      *model.Router
+	gate       retryGate
+	OnActivity func(game, source string)
+	Local      LocalQuestions
+	lastPlanet map[string]string
 }
 
 type leaseRef struct {
@@ -59,7 +61,7 @@ type question struct {
 	deadline   time.Time
 }
 
-// Serve retains only the run budget and HTTP rate limit across connections.
+// Serve retains the run budget, rate limit and last Planets revisions across connections.
 // Every attempt rechecks the account and registers a fresh, uninvited helper.
 func (h *Helper) Serve(ctx context.Context, status func(string)) error {
 	backoff := time.Second
@@ -115,13 +117,17 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 	if !b.bridge() {
 		return errLegacy
 	}
+	var games []string
 	for _, id := range h.Profile.Games {
-		if !b.hasRight(id, "read") {
-			return errors.New("installation no longer authorized")
+		if b.hasRight(id, "read") {
+			games = append(games, id)
 		}
 	}
+	if len(games) == 0 {
+		return errors.New("no authorized games in this profile")
+	}
 	var u update
-	if err := b.callHelper(ctx, registerTool, map[string]any{"version": 1, "name": h.Name, "games": h.Profile.Games}, &u); err != nil {
+	if err := b.callHelper(ctx, registerTool, map[string]any{"version": 1, "name": h.Name, "games": games}, &u); err != nil {
 		return err
 	}
 	ref := u.leaseRef
@@ -136,6 +142,15 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 		_ = b.call(cleanup, leaveTool, ref, &struct{}{})
 	}()
 	router := h.Model.WithBoardKey(b.UsesKey)
+	// Start local questions only for a verified registration. Join before
+	// closing the connection or allowing the controller to switch models.
+	if !sameGames(games, u.Games) {
+		return errors.New("unexpected game registration")
+	}
+	localCtx, cancelLocal := context.WithCancel(ctx)
+	localDone := make(chan struct{})
+	go func() { defer close(localDone); b.localLoop(localCtx, h, router, games) }()
+	defer func() { cancelLocal(); <-localDone }()
 	ack := ""
 	var active *job
 	defer func() {
@@ -145,7 +160,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 	}()
 	state := "available"
 	for {
-		if u.leaseRef != ref || u.Cursor == "" || u.Renew < 1 || u.Expires <= u.Renew || len(u.Games) == 0 {
+		if u.leaseRef != ref || u.Cursor == "" || u.Renew < 1 || u.Expires <= u.Renew || !sameGames(games, u.Games) {
 			return errors.New("invalid lease update")
 		}
 		// Leave waiting questions on the board. An invitation can disappear
@@ -155,6 +170,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 			for _, q := range u.Events {
 				if active.q.Invite == q.Invite && (active.q.ID != q.ID || active.q.Generation != q.Generation) {
 					active.stop()
+					h.activity(active.q.Game, "Question replaced")
 					active = nil
 					break
 				}
@@ -177,15 +193,19 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 					// A withdrawn question can race delivery. Discard that
 					// answer and let sync validate the lease for other invites.
 					err := b.deliver(ctx, ref, q, answer, accepted)
-					if h.OnReply != nil && q.Task == nil {
+					if q.Task == nil {
 						if err != nil {
 							source = "Board did not confirm delivery"
 						}
-						h.OnReply(source)
+						h.activity(q.Game, source)
+					} else {
+						h.activity(q.Game, "Task processed")
 					}
 					if err != nil && !errors.Is(err, errDeclined) {
 						return err
 					}
+				} else {
+					h.activity(q.Game, "Request expired")
 				}
 			default:
 			}
@@ -207,6 +227,7 @@ func (b *Board) serveLease(ctx context.Context, h *Helper, status func(string)) 
 						return errors.New("missing question cursor")
 					}
 					q.deadline = time.Now().Add(time.Duration(q.TTL) * time.Second)
+					h.activity(q.Game, "Thinking")
 					active = b.startHint(ctx, router, q)
 					break
 				}
@@ -269,6 +290,12 @@ func (b *Board) startHint(ctx context.Context, r *model.Router, q question) *job
 	j := &job{q: q, cancel: cancel, done: make(chan struct{})}
 	go func() {
 		defer close(j.done)
+		select {
+		case b.hintSlot <- struct{}{}:
+			defer func() { <-b.hintSlot }()
+		case <-ctx.Done():
+			return
+		}
 		if q.Task != nil {
 			j.answer = "Declined this task."
 			if q.supported() && r.Consider(ctx, q.Task.Operation, q.Scene.Objects[0]) {
@@ -361,4 +388,16 @@ func (b *Board) deliver(ctx context.Context, ref leaseRef, q question, text stri
 		return errors.New("unconfirmed private reply")
 	}
 	return nil
+}
+
+func sameGames(requested, registered []string) bool {
+	if len(requested) != len(registered) {
+		return false
+	}
+	for _, id := range requested {
+		if !slices.Contains(registered, id) {
+			return false
+		}
+	}
+	return true
 }

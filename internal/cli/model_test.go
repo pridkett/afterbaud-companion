@@ -142,7 +142,7 @@ func TestCheckNextStep(t *testing.T) {
 	t.Setenv("COMPANION_MODEL_KEY", "")
 	t.Setenv("COMPANION_MODEL", "example")
 	t.Setenv("COMPANION_MODEL_URL", server.URL)
-	if got := render(t, []string{"model", "check"}, false, 80); !strings.Contains(got, "press Enter") || !strings.Contains(got, companionCommand()) {
+	if got := render(t, []string{"model", "check"}, false, 80); !strings.Contains(got, "automatically") || strings.Contains(got, "press Enter") || !strings.Contains(got, companionCommand()) {
 		t.Fatal("missing next step", got)
 	}
 }

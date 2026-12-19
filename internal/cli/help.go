@@ -121,7 +121,7 @@ func (d display) line(label, body string, indent int, shell bool) {
 var indexLabels = map[string]string{
 	"version": "Build information", "demo": "Offline dashboard", "dashboard": "Attach to player service", "config": "Local settings", "scan": "Check game access",
 	"init": "Set up board and LLM", "model": "Check a model route",
-	"feedback": "Build SysOp feedback", "night": "Schedule game visits", "play": "Run one game objective", "run": "Start a live helper", "listen": "Legacy game advice",
+	"feedback": "Build SysOp feedback", "night": "Schedule game visits", "play": "Run one game objective", "ask": "Ask across games", "run": "Start a live helper", "listen": "Legacy game advice",
 	"status": "Check helper state", "pause": "Suspend the helper", "resume": "Reconnect the helper", "stop": "End the helper",
 	"notebook": "Player notes and goals", "journal": "Check pending actions", "report": "Review a game report", "outbox": "Verify report delivery",
 }
@@ -221,6 +221,7 @@ func (d display) help(topic string) error {
 		} else {
 			d.line("Location", "Run companion config path.", 16, false)
 		}
+		d.line("[dashboard]", "auto_listen defaults to true. Set it to false to wait for Enter.", 16, false)
 		d.line("[board]", "url and token or token_file", 16, false)
 		d.line("[model]", "url, api, name and optional key or key_file", 16, false)
 		d.line("", "Credentials are plaintext. Use chmod 600 on TOML and secret files. Relative secret paths start beside the TOML file. See companion help environment for overrides.", 2, false)
@@ -233,7 +234,7 @@ func (d display) help(topic string) error {
 			first = false
 		}
 		arg, desc := flag.UnquoteUsage(f)
-		if f.Name == "game" {
+		if f.Name == "game" && topic != "ask" && topic != "run" {
 			desc += " Selects a sole choice or prompts in a terminal."
 		} else if f.DefValue != "" && f.DefValue != "-1" && f.DefValue != "0" && f.DefValue != "false" {
 			desc += " (default " + f.DefValue + ")"
@@ -275,14 +276,15 @@ func (d display) environment() {
 
 func (d display) start() {
 	d.title("first connection")
-	d.line("", "Run companion without arguments to open the dashboard. Press Enter to pair a board or start your helper. Press D for the offline demo.", 2, false)
+	d.line("", "Run companion without arguments to open the dashboard. Press Enter to pair your first board. Press D for the offline demo.", 2, false)
 	d.heading("1   Set up your player")
 	d.line("", "Create a player key in Afterbaud with P, then 5, then A. Paste it at the hidden prompt and pick games by number. Choose a model for hints and daily play.", 2, false)
-	d.heading("2   Check the connection")
-	d.line("", "Use B to switch profiles. Press G to scan games or T to test the model with one potentially billable question. I changes model settings.", 2, false)
-	d.heading("3   Start and invite")
-	d.line("", "Press Enter to start Companion. Leave the dashboard open. Press J for your game's shortcut and invite Companion from inside the game.", 2, false)
-	d.line("", "S then Y stops the helper. Q quits and stops a helper started here. A separately started helper keeps running.", 2, false)
+	d.heading("2   Ask for help")
+	d.line("", "Companion automatically listens across enabled games after setup and on launch. Press A for a private question or J for in-game shortcuts.", 2, false)
+	d.heading("3   Manage the helper")
+	d.line("", "S then Y stops the helper. Enter starts it again. To start manually every time, set auto_listen = false under [dashboard] in config.toml.", 2, false)
+	d.line("", "While stopped, use B to switch profiles, G to scan games, I to change model settings or T to send one potentially billable test question.", 2, false)
+	d.line("", "Q quits and stops a helper started here. A separately started helper keeps running.", 2, false)
 	d.heading("Separate terminals")
 	d.line("", "To run the helper independently, use these in two terminals.", 2, false)
 	d.line("", "companion run -profile home -name Laptop", 2, true)

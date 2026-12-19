@@ -59,7 +59,8 @@ ID and ship with the next draft version. A fresh report must confirm
 that one hold and the same turn. An uncertain receipt blocks filing and
 further play. Inspect the [journal](JOURNAL.md) and game before retrying.
 
-For `advice=listen(kitty-planets)`, use
+For `advice=board+listen(kitty-planets)`, use the dashboard or `companion run`.
+If the board only supports `advice=listen(kitty-planets)`, use
 `companion listen -profile home -game kitty-planets -limit 5` with a
 [configured model](MODELS.md). In the door use `/ask` to share a question
 and selected colony and ship summaries, `/cancelask` to withdraw or

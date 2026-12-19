@@ -48,8 +48,9 @@ func configCommand(ctx context.Context, args []string) error {
 			if source == "unset" {
 				style = "33"
 			}
-			fmt.Fprintf(out, "  %-12s %s\n", field.name, out.paint(style, source))
+			fmt.Fprintf(out, "  %-21s %s\n", field.name, out.paint(style, source))
 		}
+		fmt.Fprintf(out, "  %-21s %t\n", "dashboard.auto_listen", cfg.AutoListen)
 	case len(args) == 1 && args[0] == "path":
 		fmt.Fprintln(out, path)
 	case args[0] == "init":

@@ -27,7 +27,7 @@ func gameGuide(games []string, page int) (string, string) {
 	case "the-realms":
 		name, hint = "The Realms", "Press ! in the graphical adventure hub."
 	case "kitty-planets":
-		name, hint = "Kitty Planets", "Use the separate listen command for /ask. See companion help listen."
+		name, hint = "Kitty Planets", "Use /ask in the game. Use /cancelask to withdraw."
 	}
 	return name, hint
 }
@@ -76,7 +76,11 @@ func (d panel) homeFrame(row func(int, int, string)) {
 		}
 	}
 	if d.tab == 0 && d.confirm != "model" {
-		game, guide := gameGuide(h.Games, 0)
+		game, guide := gameGuide(h.Games, d.page)
+		if len(h.Games) > 1 {
+			game = "all enabled games"
+			guide = "[J] Shortcuts   " + guide
+		}
 		switch d.Helper.State {
 		case "stopped":
 			if h.Owned {
@@ -86,7 +90,7 @@ func (d panel) homeFrame(row func(int, int, string)) {
 			for y := 12; y <= 21; y++ {
 				row(y, dim, "")
 			}
-			row(11, rose, fmt.Sprintf("SELECT A GAME    %d / %d    Up or Down to move", d.game+1, len(h.Games)))
+			row(11, rose, fmt.Sprintf("GAME SHORTCUTS    %d / %d    Up or Down to browse", d.game+1, len(h.Games)))
 			start := max(0, d.game-5)
 			for i := start; i < min(start+6, len(h.Games)); i++ {
 				name, _ := gameGuide(h.Games, i)
@@ -101,9 +105,10 @@ func (d panel) homeFrame(row func(int, int, string)) {
 			row(18, lilac, guide)
 			row(19, white, "Model   "+h.Model)
 			row(20, mint, "[Enter] Listen for this game")
-			if len(h.Games) > 0 && (h.Games[d.game] == "bre-native" || h.Games[d.game] == "lord-native") {
-				row(21, dim, "Strategy questions share player stats with the model.")
+			if len(h.Games) > 1 {
+				row(20, mint, "[Enter] Listen for all games   [L] Highlighted game only")
 			}
+			row(21, dim, "[A] Ask companion   Questions can share game stats.")
 			if len(h.Games) == 0 || h.Model == "" {
 				row(20, mint, "[Enter] Set up your model and games")
 			}
@@ -113,9 +118,9 @@ func (d panel) homeFrame(row func(int, int, string)) {
 		case "available":
 			if h.Owned {
 				row(13, mint, "Listening for "+game)
-				row(18, white, "Afterbaud Games   /   same player account")
+				row(18, white, "[A] Ask companion   /   Or ask inside your game")
 				row(19, lilac, guide)
-				row(21, dim, "[S] Stop to choose another game")
+				row(21, dim, "Waiting for a private question")
 				if h.LastReply != nil {
 					if last := h.LastReply(); last != "" {
 						row(21, mint, last)
@@ -126,6 +131,10 @@ func (d panel) homeFrame(row func(int, int, string)) {
 				row(18, white, "Use Ask companion inside your game.")
 				row(19, lilac, "")
 				row(21, dim, "")
+			}
+		case "thinking":
+			if h.LastReply != nil {
+				row(13, mint, h.LastReply())
 			}
 		case "away (reconnecting)":
 			row(13, peach, "Reconnecting. Check that your board is running and your key is valid.")

@@ -15,6 +15,7 @@ const (
 // Defaults keeps secrets out of command arguments and saved profiles.
 // Read referenced credentials only when the corresponding client needs one.
 type Defaults struct {
+	AutoListen                              bool
 	BoardURL, ModelURL, ModelName, ModelAPI string
 	BoardKey, ModelKey                      Credential
 }
@@ -40,10 +41,11 @@ func Load() (Defaults, error) {
 	// A server override must never redirect that base's saved credential.
 	savedURL, _ := ModelEndpoint(s.Model.URL, api)
 	return Defaults{
-		BoardURL:  boardURL,
-		ModelURL:  modelURL,
-		ModelAPI:  api,
-		ModelName: setting("COMPANION_MODEL", s.Model.Name),
+		AutoListen: s.Dashboard.AutoListen,
+		BoardURL:   boardURL,
+		ModelURL:   modelURL,
+		ModelAPI:   api,
+		ModelName:  setting("COMPANION_MODEL", s.Model.Name),
 		BoardKey: Credential{
 			ref: BoardRef, env: "AFTERBAUD_MCP_TOKEN", url: s.Board.URL, effectiveURL: boardURL,
 			value: s.Board.Token, file: s.Board.TokenFile, dir: dir,

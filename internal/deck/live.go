@@ -99,6 +99,9 @@ func (d *panel) key(k byte) (command string, quit bool) {
 		d.confirm = ""
 		return command, false
 	}
+	if h := d.Home; h != nil && k == 'a' && d.tab == 0 && h.Profile != "" && h.Model != "" && h.Problem == "" && ((!h.Owned && d.Helper.State == "stopped") || (h.Owned && d.Helper.State == "available")) {
+		return "ask", true
+	}
 	if h := d.Home; h != nil && !h.Owned {
 		switch k {
 		case 'b':
@@ -118,7 +121,7 @@ func (d *panel) key(k byte) (command string, quit bool) {
 		}
 		if d.Helper.State == "stopped" {
 			switch k {
-			case '\r', '\n':
+			case '\r', '\n', 'l':
 				if d.tab != 0 {
 					d.tab, d.page = 0, 0
 					return "", false
@@ -129,7 +132,10 @@ func (d *panel) key(k byte) (command string, quit bool) {
 				if len(h.Games) == 0 {
 					return "setup", true
 				}
-				return "start:" + h.Games[d.game], true
+				if k == 'l' {
+					return "start:" + h.Games[d.game], true
+				}
+				return "start", true
 			case 16, 14:
 				if d.tab == 0 && len(h.Games) > 0 {
 					step := 1

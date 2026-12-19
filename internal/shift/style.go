@@ -2,7 +2,6 @@ package shift
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -54,50 +53,11 @@ func (d *dailyPlay) strategy() string {
 	return fmt.Sprintf("%s. Priority %s, habit %s, lucky number %d, loyalty %d, chattiness %d.", base, c.Priority, c.Habit, c.LuckyNumber, c.Dials["loyalty"], c.Dials["chattiness"])
 }
 
-// Read only the worker's advertised status tool. Keep known numeric fields
-// separate from live state. Saved data can inform strategy but cannot
-// establish ownership, authorize spending, or prove a turn was completed.
-var statusReads = map[string]struct {
-	tool   string
-	fields []string
-}{
-	breID:          {"get_realm_overview", []string{"turns_left", "population_millions"}},
-	"lord":         {"get_warrior_status", []string{"hp", "max_hp", "forest_fights", "level"}},
-	"usurper":      {"get_adventurer_status", []string{"hp", "max_hp", "fights"}},
-	"sre":          {"get_empire_economy", []string{"turns_left", "population_millions", "food_megatons"}},
-	"thepit":       {"get_gladiator_status", []string{"hp", "max_hp", "level"}},
-	"tradewars-go": {"get_trader_status", []string{"turns", "shields"}},
-	"the-realms":   {"get_ruler_resources", []string{"movement_left"}},
-	planetsID:      {"get_fleet", []string{"turn", "total_ships"}},
-}
-
 func (d *dailyPlay) loadSkill(ctx context.Context, skill model.Skill, family string) error {
 	d.guide = skill.Instructions
-	read := statusReads[family]
-	for _, tool := range skill.Tools {
-		if tool.Name != read.tool {
-			continue
-		}
-		raw, err := tool.Read(ctx)
-		if err != nil {
-			return err
-		}
-		data, ok := raw.(json.RawMessage)
-		var stats map[string]json.RawMessage
-		if !ok || json.Unmarshal(data, &stats) != nil {
-			// A new player or an older installation may have no saved status.
-			return nil
-		}
-		d.saved = make(map[string]int)
-		for _, field := range read.fields {
-			var n *int
-			if json.Unmarshal(stats[field], &n) == nil && n != nil && *n >= 0 && *n <= 2_000_000_000 {
-				d.saved[field] = *n
-			}
-		}
-		break
-	}
-	return nil
+	var err error
+	d.saved, err = skill.SavedStats(ctx, family)
+	return err
 }
 
 // A local strategy also works without a provider. Never synthesize an

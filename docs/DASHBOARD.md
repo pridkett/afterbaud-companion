@@ -1,22 +1,32 @@
 # Player dashboard
 
 Run `./afterbaud-companion` after `go build` or `companion` if installed.
-Opening the dashboard reads local settings. It makes no board or model
-requests until you choose an action.
+With a saved profile, enabled games and a hints model, Companion connects to
+the board automatically on launch and after setup. Listening while idle makes
+no model calls and spends no turns. If a helper already runs for this profile,
+the dashboard attaches and preserves its current state, including a pause.
+
+To start manually, set `auto_listen = false` under `[dashboard]` in the
+file shown by `companion config path`. The default is `true`.
 
 ## Start in one terminal
 
 1. Press **Enter** to pair a board if you have no profile. Companion selects
    `default` when present or the first saved profile alphabetically.
-   **B** cycles profiles and **N** adds one.
-2. With the helper stopped, use **I** to set up or change the model for hints and daily play.
-   **G** scans game access. **T** then **Y** tests the model with one
-   fictional question that may incur charges.
-3. Use **Up/Down** and **Enter** to listen for one game. Leave this
-   window open and use the [in-game shortcut](GAMES.md). The last reply
-   line identifies whether the model was used without displaying your question.
-4. **S** then **Y** stops the helper and returns to the start screen.
-   **Q** quits and stops a helper started here. If you opened the
+2. Leave the window open and use the [in-game shortcut](GAMES.md).
+   **J** cycles the shortcuts while listening. The last activity shows the
+   game and reply source without displaying your question.
+   Press **A** before starting or while this dashboard's helper is available
+   to [ask a private question](../README.md#ask-across-games). A running
+   helper shares its model, game selection and remaining budget with Ask.
+3. **P** then **Y** pauses listening. **R** then **Y** resumes it.
+   **S** then **Y** stops the helper and returns to the start screen.
+   That profile stays stopped for this session until you press **Enter**
+   for all readable games or **L** for the game highlighted with **Up/Down**.
+4. While stopped, **B** cycles profiles and **N** adds one. **I** opens model
+   setup for hints and daily play. **G** scans game access. **T** then **Y**
+   tests the model with one fictional question that may incur charges.
+5. **Q** quits and stops a helper started here. If you opened the
    dashboard on an existing helper, **Q** leaves that helper running.
 
 ## Attach to a separate process

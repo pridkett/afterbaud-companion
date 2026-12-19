@@ -92,7 +92,10 @@ func TestHomeFrames(t *testing.T) {
 	}
 	d.Home.Model = "example"
 	d.key(14)
-	if action, quit := d.key('\r'); !quit || action != "start:thepit" {
+	if action, quit := d.key('\r'); !quit || action != "start" || !strings.Contains(frameText(), "Listen for all games") {
+		t.Fatal("Enter narrowed the profile", action)
+	}
+	if action, quit := d.key('l'); !quit || action != "start:thepit" {
 		t.Fatal(action)
 	}
 	if text := frameText(); !strings.Contains(text, "The PIT!") || !strings.Contains(text, "Press ?") {

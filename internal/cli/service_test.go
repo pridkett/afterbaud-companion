@@ -273,6 +273,13 @@ func TestCatalogPlayerReplies(t *testing.T) {
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		raw, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(raw), "Which ship?") {
+			if strings.Contains(string(raw), "161081") || !strings.Contains(string(raw), "Kitty Planets strategy") {
+				t.Error("wrong game scope")
+			}
+			io.WriteString(w, `{"choices":[{"message":{"content":"Check the scout."}}]}`)
+			return
+		}
 		if !strings.Contains(string(raw), "161081") || !strings.Contains(string(raw), "Barren Realms Elite") {
 			t.Error("missing strategy stats")
 		}
@@ -280,17 +287,40 @@ func TestCatalogPlayerReplies(t *testing.T) {
 	}))
 	defer provider.Close()
 	t.Setenv("COMPANION_MODEL_URL", provider.URL)
-	games := []link.Game{{ID: "bre-native", Prefix: "bre_", Rights: []string{"read"}}, {ID: "lord-native", Prefix: "lord_", Rights: []string{"read"}}}
+	games := []link.Game{{ID: "bre-native", Prefix: "bre_", Rights: []string{"read"}}, {ID: "lord-native", Prefix: "lord_", Rights: []string{"read"}}, {ID: "kitty-planets", Prefix: "planets_", Rights: []string{"read", "write"}}}
 	server := mcp.NewServer(&mcp.Implementation{Name: "board", Version: "1"}, nil)
 	replies := make(chan string, 5)
-	for _, name := range []string{"afterbaud_get_permissions", "afterbaud_list_games", "bre_companion_stats", "lord_companion_stats", "afterbaud_companion_register", "afterbaud_companion_sync", "afterbaud_companion_leave", "afterbaud_companion_reply"} {
+	planet := make(chan string, 2)
+	var single atomic.Bool
+	for _, name := range []string{"planets_look", "planets_wait", "planets_advise", "afterbaud_get_permissions", "afterbaud_list_games", "bre_companion_stats", "lord_companion_stats", "afterbaud_companion_register", "afterbaud_companion_sync", "afterbaud_companion_leave", "afterbaud_companion_reply"} {
 		spec := &mcp.Tool{Name: name}
+		if fields, ok := map[string]string{"planets_look": "", "planets_wait": "since events?:array timeout_ms?:integer", "planets_advise": "action_id expected_revision text"}[name]; ok {
+			spec.InputSchema = inputs(fields)
+		}
 		if fields, ok := bridgeInputs[name]; ok {
 			spec.InputSchema = inputs(fields)
 		}
 		mcp.AddTool(server, spec, func(_ context.Context, _ *mcp.CallToolRequest, in obj) (*mcp.CallToolResult, obj, error) {
-			out := obj{"version": 1, "instance_id": "one", "lease": "private", "games": []string{"bre-native", "lord-native"}, "renew_seconds": 1, "expires_seconds": 5, "cursor": "0"}
+			out := obj{"version": 1, "instance_id": "one", "lease": "private", "games": []string{"bre-native", "lord-native", "kitty-planets"}, "renew_seconds": 1, "expires_seconds": 5, "cursor": "0"}
+			if single.Load() {
+				out["games"] = []string{"bre-native"}
+			}
 			switch name {
+			case "afterbaud_companion_register":
+				if fmt.Sprint(in["games"]) != fmt.Sprint(out["games"]) {
+					t.Error("unexpected helper scope", in["games"])
+				}
+			case "planets_look":
+				if single.Load() {
+					t.Error("polled unselected game")
+				}
+				out = obj{"panel": "Kitty Planets", "control": "tips", "question": "Which ship?", "revision": "rev"}
+			case "planets_advise":
+				if in["expected_revision"] != "rev" {
+					t.Error("missing pending revision")
+				}
+				planet <- fmt.Sprint(in["text"])
+				out = obj{"action_id": in["action_id"], "result": "advised"}
 			case "afterbaud_get_permissions", "afterbaud_list_games":
 				out = obj{"board_id": "board", "account_id": "user", "games": games}
 			case "bre_companion_stats":
@@ -323,7 +353,7 @@ func TestCatalogPlayerReplies(t *testing.T) {
 	}
 	board := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
 	defer board.Close()
-	if err := profile.Create("home", profile.Profile{Endpoint: board.URL, KeyRef: "env:AFTERBAUD_MCP_TOKEN", BoardID: "board", AccountID: "user", Games: []string{"bre-native", "lord-native"}}); err != nil {
+	if err := profile.Create("home", profile.Profile{Endpoint: board.URL, KeyRef: "env:AFTERBAUD_MCP_TOKEN", BoardID: "board", AccountID: "user", Games: []string{"bre-native", "lord-native", "kitty-planets"}}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -336,9 +366,21 @@ func TestCatalogPlayerReplies(t *testing.T) {
 			t.Fatalf("want %s, got %s", want, got)
 		}
 	}
+	if got := await(t, planet); got != "Check the scout." {
+		t.Fatal(got)
+	}
 	cancel()
 	await(t, done)
-	if calls.Load() != 1 {
+	single.Store(true)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	go func() { done <- run(ctx, []string{"run", "--game", "bre-native"}) }()
+	if got := await(t, replies); !strings.Contains(got, "161081 on hand") {
+		t.Fatal(got)
+	}
+	stop()
+	await(t, done)
+	if calls.Load() != 2 {
 		t.Fatal("unexpected model calls", calls.Load())
 	}
 }

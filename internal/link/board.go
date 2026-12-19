@@ -26,6 +26,8 @@ type Game struct {
 }
 
 type Board struct {
+	// One model conversation at a time on this helper connection.
+	hintSlot           chan struct{}
 	scheduled          bool
 	session            *mcp.ClientSession
 	games              []Game
@@ -107,7 +109,7 @@ func connect(ctx context.Context, endpoint, key string, p *profile.Profile, retr
 	if err != nil {
 		return nil, errors.New("MCP connection failed. Check URL and board key")
 	}
-	b := &Board{session: s, keyHash: sha256.Sum256([]byte(key)), tools: make(map[string]bool)}
+	b := &Board{hintSlot: make(chan struct{}, 1), session: s, keyHash: sha256.Sum256([]byte(key)), tools: make(map[string]bool)}
 	if err = b.discover(ctx, p, key); err != nil {
 		b.Close()
 		return nil, err

@@ -184,6 +184,29 @@ func TestRotatedKeysStayAtTheirConfiguredURLs(t *testing.T) {
 	}
 }
 
+func TestAutoListen(t *testing.T) {
+	isolate(t)
+	path, err := Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := Load(); err != nil || !cfg.AutoListen {
+		t.Fatal("missing settings should enable listening", err)
+	}
+	if err := Init(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := Load(); err != nil || !cfg.AutoListen {
+		t.Fatal("template should enable listening", err)
+	}
+	if err := os.WriteFile(path, []byte("[dashboard]\nauto_listen = \"false\""), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(); err == nil {
+		t.Fatal("accepted a string for auto_listen")
+	}
+}
+
 func TestSaveModel(t *testing.T) {
 	home := isolate(t)
 	path := filepath.Join(home, "private.toml")
@@ -191,6 +214,8 @@ func TestSaveModel(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`[board]
 url = "https://board.example/mcp"
 token_file = "board.key"
+[dashboard]
+auto_listen = false
 [model]
 key_file = "old.key"`), 0600); err != nil {
 		t.Fatal(err)
@@ -203,6 +228,9 @@ key_file = "old.key"`), 0600); err != nil {
 	s, err := readSettings(path)
 	if err != nil || s.Board.URL != "https://board.example/mcp" || s.Board.TokenFile != "board.key" || s.Board.Token != "" || s.Model.Key != "new-key" || s.Model.KeyFile != "" {
 		t.Fatal("lost board settings, copied environment overrides or retained old model key")
+	}
+	if cfg, err := Load(); err != nil || cfg.AutoListen {
+		t.Fatal("saving a model should preserve manual listening", err)
 	}
 }
 

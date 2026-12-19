@@ -10,12 +10,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"afterbaud-companion/internal/config"
 	"afterbaud-companion/internal/deck"
 	"afterbaud-companion/internal/link"
 	"afterbaud-companion/internal/model"
 	"afterbaud-companion/internal/profile"
 	"afterbaud-companion/internal/service"
 	"afterbaud-companion/internal/shift"
+	"golang.org/x/term"
 )
 
 // Return the terminal to normal line input while running the same commands
@@ -24,6 +26,9 @@ func home(ctx context.Context) error {
 	out := output(ctx)
 	ui := setupUI{display: out, in: os.Stdin}
 	selected := "default"
+	// Only try once per configured profile. Stopping or detaching a helper
+	// must not trigger a restart when the dashboard refreshes.
+	visited := make(map[string]bool)
 	for ctx.Err() == nil {
 		names, err := profile.Names()
 		if err != nil {
@@ -54,7 +59,19 @@ func home(ctx context.Context) error {
 				}
 			}
 		}
-		action, err := homeScreen(ctx, h, p)
+		var action string
+		if !visited[selected] && len(h.Games) > 0 && h.Model != "" && term.IsTerminal(int(os.Stdin.Fd())) {
+			visited[selected] = true
+			cfg, e := config.Load()
+			if e != nil {
+				h.ModelProblem = e.Error()
+			} else if cfg.AutoListen && inspectHelper(ctx, selected).State == "stopped" {
+				action = "start"
+			}
+		}
+		if action == "" {
+			action, err = homeScreen(ctx, h, p)
+		}
 		if err != nil || action == "" {
 			return err
 		}
@@ -98,6 +115,8 @@ func home(ctx context.Context) error {
 			}
 		case "test":
 			err = checkModel(ctx, router, model.Hints)
+		case "ask":
+			err = ui.askGames(ctx, func(ctx context.Context, text string) (string, error) { return askProfile(ctx, p, router, "", text) })
 		case "start":
 			var quit bool
 			quit, err = runHere(ctx, h, p, router)
@@ -142,13 +161,28 @@ func runHere(ctx context.Context, h deck.Home, p profile.Profile, router *model.
 	h.Owned = true
 	var last atomic.Value
 	h.LastReply = func() string { v, _ := last.Load().(string); return v }
-	helper := link.Helper{Profile: p, Name: "Companion", Model: router, OnReply: func(source string) { last.Store(time.Now().Format("15:04:05") + "   " + source) }}
+	questions := make(link.LocalQuestions)
+	helper := link.Helper{Profile: p, Name: "Companion", Model: router, Local: questions, OnActivity: func(game, source string) {
+		last.Store(time.Now().Format("15:04:05") + "   " + safeText(game) + "   " + source)
+	}}
 	done := make(chan error, 1)
 	go func() {
 		done <- service.RunWithModels(ctx, h.Profile, helper.Serve, router)
 		stop()
 	}()
-	_, screenErr := homeScreen(ctx, h, p)
+	ui := setupUI{display: output(ctx), in: os.Stdin}
+	var screenErr error
+	for {
+		var action string
+		action, screenErr = homeScreen(ctx, h, p)
+		if screenErr != nil || action != "ask" {
+			break
+		}
+		if err := ui.askGames(ctx, questions.Ask); err != nil && ctx.Err() == nil {
+			fmt.Fprintln(ui, err)
+			_, _ = ui.ask("Press Enter to return to the dashboard.", false)
+		}
+	}
 	stop()
 	err := <-done
 	if err != nil && !errors.Is(err, context.Canceled) {

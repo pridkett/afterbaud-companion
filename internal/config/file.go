@@ -18,6 +18,10 @@ const template = `# Afterbaud Companion. Environment variables override these de
 # Use HTTPS outside loopback. Choose an inline credential OR a private file.
 # Relative credential paths are relative to this file.
 
+[dashboard]
+# Set to false to wait for Enter before listening.
+# auto_listen = true
+
 [board]
 # url = "http://127.0.0.1:8080/mcp"
 # token = ""
@@ -115,6 +119,9 @@ func readPrivate(path string) ([]byte, error) {
 }
 
 type settings struct {
+	Dashboard struct {
+		AutoListen bool `toml:"auto_listen"`
+	} `toml:"dashboard"`
 	Board struct {
 		URL       string `toml:"url,omitempty"`
 		Token     string `toml:"token,omitempty"`
@@ -131,6 +138,7 @@ type settings struct {
 
 func readSettings(path string) (settings, error) {
 	var s settings
+	s.Dashboard.AutoListen = true
 	data, err := readPrivate(path)
 	if errors.Is(err, os.ErrNotExist) && strings.TrimSpace(os.Getenv("COMPANION_CONFIG")) == "" {
 		return s, nil
@@ -145,10 +153,10 @@ func readSettings(path string) (settings, error) {
 		if errors.As(err, &parse) {
 			return s, fmt.Errorf("invalid TOML in %s at line %d", path, parse.Position.Line)
 		}
-		return s, fmt.Errorf("invalid settings in %s (expected strings)", path)
+		return s, fmt.Errorf("invalid settings in %s (dashboard.auto_listen must be a boolean, other settings must be strings)", path)
 	}
 	if len(md.Undecoded()) > 0 {
-		return s, fmt.Errorf("unknown setting in %s (use board.url, board.token, board.token_file, model.url, model.api, model.name, model.key or model.key_file)", path)
+		return s, fmt.Errorf("unknown setting in %s (use dashboard.auto_listen, board.url, board.token, board.token_file, model.url, model.api, model.name, model.key or model.key_file)", path)
 	}
 	return s, nil
 }

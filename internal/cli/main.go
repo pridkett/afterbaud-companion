@@ -66,7 +66,7 @@ func init() {
 // Do not echo invalid arguments. A mistaken flag could contain a secret.
 func parseFlags(flags *flag.FlagSet, args []string) error {
 	flags.SetOutput(io.Discard)
-	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
+	if err := flags.Parse(args); err != nil || (flags.Name() != "ask" && flags.NArg() != 0) {
 		if errors.Is(err, flag.ErrHelp) {
 			return flag.ErrHelp
 		}
