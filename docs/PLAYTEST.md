@@ -27,15 +27,23 @@ of a turn can require manual attention.
 
 ## Choosing a play style
 
-The first visit prepares a private [notebook](NOTEBOOK.md) with a randomly
-rolled personality for that character. Subsequent runs reuse it. Risk,
-aggression and greed affect decisions. For example, two rulers with identical
+Each character has a persistent [profile](NOTEBOOK.md#create-a-character-profile)
+in a private notebook. Let the first visit roll a personality or write your
+own. For example, apply [Mara's profile](grain-keeper.toml) to an existing
+realm named Example.
+
+```sh
+afterbaud-companion notebook persona --game bre-native --character Example --from docs/grain-keeper.toml
+afterbaud-companion play BRE
+```
+
+Priority, habits, risk, aggression and greed affect decisions. For example, two rulers with identical
 balances can disagree on whether to buy land or keep cash. Loyalty and
 chattiness stay unused in solo play.
 
 | Style | Decisions |
 | --- | --- |
-| `persona` (default) | Follow the character's saved scores. |
+| `persona` (default) | Follow this character's saved priorities, habits and dials. |
 | `cautious` | Keep a larger reserve, retreat sooner and favor early routes. |
 | `bold` | Expand more aggressively, press attacks and explore different exits. |
 | `merchant` | Limit land purchases once food capacity is adequate and preserve trading capital. |
@@ -59,7 +67,10 @@ afterbaud-companion play BRE --models models.json --call-micros 0
 For paid inference set a positive `--call-micros` upper bound per call and
 `--spend-micros` total. The route's own budget, `--calls` (default 32) and
 spend cap apply across the whole invocation. The model sees the guide, style,
-selected stats and available moves. It can only choose a listed move.
+selected stats and available moves. To include the character's backstory,
+voice, goals and other story fields, review `notebook persona` and add
+`--share-persona` to a model-planned run using the default persona style.
+The planner can only choose a listed move.
 An older worker without a skill uses the built-in game adapter. Inspect a
 published guide with `afterbaud-companion skill --game bre-native`.
 

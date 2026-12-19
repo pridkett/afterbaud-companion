@@ -39,6 +39,89 @@ can appear in history. Export creates a new owner-only file and adds an
 identity comment. Keep that line for restore on another machine with the
 same board, account, installation and character. Keep exports private.
 
+## Create a character profile
+
+`notebook persona` creates a profile once and shows the active values as
+TOML. Use the exact in-game name. For SRE also supply `--galaxy`. The profile
+belongs to this board, account, installation and character. Daily play finds
+it automatically each time, including during `play --all`. If you have notes
+from the original skill, **import them before creating the profile**.
+
+```sh
+afterbaud-companion notebook persona --game bre-native --character Example
+afterbaud-companion notebook persona --game bre-native --character Example --out ruler.toml
+```
+
+Edit `ruler.toml` and apply it with the command below. Or start with
+[the grain keeper](grain-keeper.toml), a ruler who risks expansion to
+prevent another famine but keeps an emergency reserve.
+
+```sh
+afterbaud-companion notebook persona --game bre-native --character Example --from ruler.toml
+afterbaud-companion play BRE
+```
+
+Only the second command plays. The first command also works before a first
+visit. Apply a file to another character to copy the personality without
+copying identity, game history or future changes. Use `--out` to write a new
+owner-only file. By default the command prints the profile to your terminal.
+
+You can change only the fields that matter. For example, after a costly
+winter, keep the same ruler and give her a new plan.
+
+```sh
+afterbaud-companion notebook persona --game bre-native --character Example \
+  --reason "Two failed harvests" --from - <<'EOF_PROFILE'
+strategy = "Bank the surplus until we can cover another bad harvest."
+priority = "security"
+[dials]
+risk = 2
+EOF_PROFILE
+```
+
+The notebook preserves the original roll and records dated changes, including
+the old and new settings and the reason if supplied. Edits take effect on the
+next visit. `notebook dial` edits the same scores. A one-off `--style`
+overrides the profile for one run and leaves the saved values intact.
+
+### How the character plays
+
+The first roll combines two former occupations, a setting in the current
+game, a temperament, a sample line of dialogue, a motive, a strategy,
+a grudge, a boundary, a quirk, a lucky number and five dials. You can edit
+the story in `background`, `temperament`, `voice`, `wants`, `strategy`,
+`grudge`, `wont_do` and `quirk`. Use one line of up to 320 bytes per field.
+Profile files are limited to 16 KiB. The TOML always uses the same English
+field names and lowercase dial names.
+
+Local play uses the structured choices below, together with the dials.
+Write the story and choose matching settings to make a character's intent
+clear. A story alone cannot enforce a spending limit or authorize an action.
+
+| Setting | Effect when the game offers a relevant choice |
+| --- | --- |
+| `priority = "balanced"` | Let the dials decide. |
+| `priority = "security"` | Keep more gold, favor deposits, back out of close fights sooner. |
+| `priority = "growth"` | Aim for more agricultural land in BRE. |
+| `priority = "wealth"` | Stop buying land sooner when food is plentiful. |
+| `priority = "discovery"` | Favor the far end of the safe route list. |
+| `habit = "reserve"` | Protect extra cash even during expansion. |
+| `habit = "opportunist"` | Avoid a stronger opponent or wait for an opening in the arena. |
+| `habit = "lucky"` | Count around the safe route choices up to `lucky_number` (2–99). |
+| `habit = "none"` | Apply only priorities and dials. |
+
+With [model planning](PLAYTEST.md#model-planning), the planner receives the
+structured choices and dials. Add `--share-persona` to also send the eight
+story fields for this invocation. Review the profile before sharing, especially
+with a hosted model. For `--all` this applies to every character visited.
+Other notebook sections and change history stay local. No persona fields
+are included in Afterbaud checkouts.
+
+Existing notebooks keep their first roll. Companion recognizes the original
+skill's short labeled fields and its active dial table. Older profiles without
+structured preferences start with `balanced` and `none`. Their original
+Markdown remains available through `notebook export`.
+
 ## Session integration
 
 After checking identity and grants, call `notebook.Open(p, installation,

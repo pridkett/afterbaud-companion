@@ -24,7 +24,8 @@ func playOptions(o *shift.Options) *options {
 	opts := &options{FlagSet: flags}
 	opts.playerFlags()
 	flags.BoolVar(&opts.all, "all", false, "Playtest enabled games in order, using existing characters and filing each visit.")
-	flags.StringVar(&opts.style, "style", "persona", "Daily play uses notebook dials by default. Override with cautious, bold or merchant.")
+	flags.BoolVar(&o.SharePersona, "share-persona", false, "Include character story fields in daily model planning. Review notebook persona first.")
+	flags.StringVar(&opts.style, "style", "persona", "Daily play uses the saved character profile by default. Override with cautious, bold or merchant.")
 	flags.StringVar(&opts.models, "models", "", "Planning profiles JSON `file`. Overrides COMPANION_MODELS.")
 	flags.StringVar(&opts.game, "game", "", "Enabled installation `ID` from scan.")
 	flags.StringVar(&o.Character, "character", "", "exact in-game name (board alias for a new PIT! fighter)")
@@ -91,6 +92,9 @@ func playCommand(ctx context.Context, args []string) error {
 		})
 		o.File, o.BuyRegion, o.Turns = file, buy, turns
 		return playtest(ctx, flags, name, o)
+	}
+	if o.SharePersona {
+		return errors.New("--share-persona requires daily model planning")
 	}
 	if flags.style != "persona" {
 		return errors.New("--style requires play GAME or play --all")

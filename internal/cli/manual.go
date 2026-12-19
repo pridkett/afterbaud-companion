@@ -23,7 +23,7 @@ var children = map[string][]string{
 	"model":    {"show", "check", "compare"},
 	"report":   {"preview", "show", "file"},
 	"outbox":   {"day", "review", "send", "reconcile", "retry"},
-	"notebook": {"prepare", "import", "dial", "export"},
+	"notebook": {"prepare", "persona", "import", "dial", "export"},
 }
 
 var pages = map[string]page{
@@ -156,9 +156,14 @@ var pages = map[string]page{
 		[]string{"stop -profile home"},
 	},
 	"notebook": {
-		"prepare | import | dial | export [options]",
+		"prepare | persona | import | dial | export [options]",
 		"Manage private Markdown offline, scoped to a saved board, player, installation and character. Import existing notes before the first prepare. Notebook commands never send notes to a board or model.",
 		[]string{"notebook prepare -game pit -character Fir", "help notebook dial"},
+	},
+	"notebook persona": {
+		"[-game ID] -character NAME [-from FILE [-reason TEXT] | -out FILE]",
+		"Show or create the active character profile offline. Merge a complete or partial TOML file with --from. Keep using the exact in-game name. Priority, habit, lucky number and dials guide daily play. The original roll and game notes stay in the notebook.",
+		[]string{"notebook persona --game bre-native --character Example", "notebook persona --game bre-native --character Example --from ruler.toml"},
 	},
 	"notebook prepare": {
 		"[-game ID] -character NAME [-profile NAME]",

@@ -22,7 +22,7 @@ const (
 )
 
 type Book struct {
-	dir, binding, character string
+	dir, binding, character, installation string
 }
 
 // Open selects a single character. An autonomous caller must first verify
@@ -52,7 +52,7 @@ func Open(p profile.Profile, installation, character string) (*Book, error) {
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("need a private notebook directory (0700)")
 	}
-	return &Book{dir, marker + id + " -->\n", character}, nil
+	return &Book{dir, marker + id + " -->\n", character, installation}, nil
 }
 
 // Read loads only the structured sections. Imported Markdown remains

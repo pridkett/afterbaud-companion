@@ -41,7 +41,7 @@ func playtest(ctx context.Context, flags *options, name string, opts shift.Optio
 	var invalid bool
 	flags.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "all", "style", "profile", "headless", "models", "calls", "call-micros", "spend-micros", "duration", "turns", "retreat-hp", "deterministic", "file", "buy-region":
+		case "all", "style", "share-persona", "profile", "headless", "models", "calls", "call-micros", "spend-micros", "duration", "turns", "retreat-hp", "deterministic", "file", "buy-region":
 		case "character", "galaxy":
 			invalid = invalid || flags.all
 		default:
@@ -69,6 +69,9 @@ func playtest(ctx context.Context, flags *options, name string, opts shift.Optio
 	// to spend money. A planning route still needs explicit cost bounds.
 	if flags.models == "" && opts.CallMicros < 0 {
 		opts.Deterministic = true
+	}
+	if opts.SharePersona && (opts.Deterministic || flags.style != "persona") {
+		return errors.New("--share-persona requires model planning with the saved persona")
 	}
 	var router *model.Router
 	if !opts.Deterministic {
